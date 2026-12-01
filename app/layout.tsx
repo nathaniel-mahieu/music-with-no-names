@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { PitchVisualProvider } from "./PitchVisuals";
+import pitchVisualStyles from "./PitchVisuals.module.css";
 
 const title = "Music With No Names · Sound Labs";
 export const dynamic = "force-static";
@@ -40,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body><PitchVisualProvider>{children}</PitchVisualProvider></body>
+      <body className={pitchVisualStyles.geometry}><PitchVisualProvider>{children}</PitchVisualProvider></body>
     </html>
   );
 }

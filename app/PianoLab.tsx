@@ -152,7 +152,7 @@ import { PianoScoreFlowHud } from "@/app/PianoScoreFlowHud";
 import { PianoEarSearchHud } from "@/app/PianoEarSearchHud";
 import { PianoAbsolutePitchHud } from "@/app/PianoAbsolutePitchHud";
 import { PianoAnchorDrillHud } from "@/app/PianoAnchorDrillHud";
-import { usePianoTrainerTone } from "@/app/usePianoTrainerTone";
+import { PIANO_TRAINER_TONE_DURATION_MS, usePianoTrainerTone } from "@/app/usePianoTrainerTone";
 import { usePitchVisuals } from "./PitchVisuals";
 import { createPianoFramePublisher, midiMessageTimeStamp } from "@/lib/piano-live-input";
 import { DEFAULT_PIANO_SCREEN_START, pianoScreenKeyboardWindow, pianoScreenKeyPlacement, pianoScreenRangeLabel } from "@/lib/piano-screen-keyboard";
@@ -4413,7 +4413,7 @@ export function PianoLab() {
   const [rememberedFrame, setRememberedFrame] = useState<ScaleCandidate | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [nowMs, setNowMs] = useState(0);
-  const { flashNotes: showPitchAttacks, clearFlashes, setPianoActive } = usePitchVisuals();
+  const { flashNotes: showPitchAttacks, clearFlashes, setPianoActive, noteTrainerPlayback } = usePitchVisuals();
   const { playTone, stopTone } = usePianoTrainerTone();
   const toneVisualTokenRef = useRef(0);
 
@@ -4425,9 +4425,10 @@ export function PianoLab() {
     const token = ++toneVisualTokenRef.current;
     if (!revealPitchColor) clearFlashes();
     const played = await playTone(note, sound);
+    if (played) noteTrainerPlayback(note, PIANO_TRAINER_TONE_DURATION_MS + 260, !revealPitchColor);
     if (played && revealPitchColor && token === toneVisualTokenRef.current) showPitchAttacks([note]);
     return played;
-  }, [playTone, showPitchAttacks, clearFlashes]);
+  }, [playTone, showPitchAttacks, clearFlashes, noteTrainerPlayback]);
 
   useEffect(() => { frozenRef.current = frozen; }, [frozen]);
 

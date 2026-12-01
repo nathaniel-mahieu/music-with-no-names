@@ -1,9 +1,13 @@
+.geometry {
+  --pitch-staff-step-size: clamp(5px, 1.6svh, 20px);
+  --pitch-staff-middle-c: 54svh;
+  --pitch-staff-note-x: clamp(112px, 11vw, 180px);
+}
+
 .staff,
 .glow,
 .edgeGlow,
 .notes {
-  --pitch-staff-step-size: clamp(5px, 1.6svh, 20px);
-  --pitch-staff-middle-c: 54svh;
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -14,6 +18,7 @@
 .staff[hidden], .glow[hidden], .edgeGlow[hidden], .notes[hidden] { display: none; }
 .staff { z-index: 0; color: #c5ccd8; }
 .baseline { opacity: .1; }
+.baseline[data-hum-monitoring="true"] { opacity: .17; }
 .foregroundStaff { z-index: 7; opacity: 0; }
 .glow { z-index: 8; }
 .edgeGlow { z-index: 8; }
@@ -92,7 +97,7 @@
   mask-image: linear-gradient(180deg, transparent, #000 45%, #000 55%, transparent);
 }
 .taperedNote { width: min(76vw, 1100px); height: calc(1.05 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
-.notes > span > .quarterNote { left: clamp(112px, 11vw, 180px); width: calc(4.6 * var(--pitch-staff-step-size)); height: calc(16 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
+.notes > span > .quarterNote { left: var(--pitch-staff-note-x); width: calc(4.6 * var(--pitch-staff-step-size)); height: calc(16 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
 .quarterStem { fill: none; stroke: var(--pitch-glow-color); stroke-width: .15; stroke-linecap: round; }
 .quarterLedger { stroke: #d4dbe7; stroke-width: .075; }
 .quarterAccidental { font-family: "Noto Music", "Apple Symbols", serif; font-size: 2.4px; }

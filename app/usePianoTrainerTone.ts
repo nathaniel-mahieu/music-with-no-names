@@ -7,6 +7,7 @@ import { pianoSoundPartialProfile, type PianoSoundModelId } from "@/lib/piano-so
 
 type TonePlayback = { context: AudioContext; master: GainNode | null };
 type AudioContextWindow = Window & { webkitAudioContext?: typeof AudioContext };
+export const PIANO_TRAINER_TONE_DURATION_MS = 620;
 
 function closeTone({ context, master }: TonePlayback) {
   if (context.state === "closed") return;
@@ -49,7 +50,7 @@ export function usePianoTrainerTone() {
 
       const now = context.currentTime;
       const start = now + 0.012;
-      const end = start + 0.62;
+      const end = start + PIANO_TRAINER_TONE_DURATION_MS / 1000;
       const compressor = context.createDynamicsCompressor();
       configureSafetyCompressor(compressor, now);
       const master = context.createGain();

@@ -669,6 +669,8 @@ footer a {
   gap: 2px;
 }
 
+.site-listening-controls { display: flex; align-items: center; gap: 7px; min-width: 0; }
+
 .lab-nav button {
   min-width: 72px;
   min-height: 40px;
@@ -3338,6 +3340,8 @@ footer a {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  .site-listening-controls > * { flex: 1; min-width: 0; }
 
   .lab-nav button {
     min-width: 0;

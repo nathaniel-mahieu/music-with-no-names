@@ -111,7 +111,8 @@ test("site-wide staff flashes overlay content with synchronized left quarter not
     "the notehead, not the stem's bounding box, must sit at the exact staff pitch");
   assert.match(visuals, /y1=\{ledgerStep - step\} y2=\{ledgerStep - step\}/);
   assert.match(visuals, /"M-1 \.24V7" : "M1 -\.24V-7"/);
-  assert.match(css, /\.notes > span > \.quarterNote \{ left: clamp\(112px, 11vw, 180px\)/);
+  assert.match(css, /\.notes > span > \.quarterNote \{ left: var\(--pitch-staff-note-x\)/);
+  assert.match(css, /--pitch-staff-note-x: clamp\(112px, 11vw, 180px\)/);
   assert.match(css, /--pitch-staff-step-size: clamp\(5px, 1\.6svh, 20px\)/);
   assert.match(css, /top: calc\(var\(--pitch-staff-middle-c\) \+ var\(--pitch-staff-position\) \* var\(--pitch-staff-step-size\)\)/);
   assert.match(css, /\.staffGlow > span > \*, \.notes > span > \* \{[^}]*left: 50%/);

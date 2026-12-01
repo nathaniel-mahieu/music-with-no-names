@@ -1,0 +1,47 @@
+.control { position: relative; }
+
+.control > .toggle {
+  display: flex;
+  width: 100%;
+  min-width: 60px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  background: var(--background);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.toggle > i { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .45; }
+.control > .toggle[data-phase="requesting"] { border-color: var(--accent); }
+.control > .toggle[aria-pressed="true"] {
+  border-color: #b2ded0;
+  background: color-mix(in srgb, #b2ded0 11%, var(--background));
+  color: #d8f6ec;
+}
+.toggle[aria-pressed="true"] > i { opacity: 1; }
+
+.notice {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 121;
+  width: max-content;
+  max-width: min(17rem, calc(100vw - 100px));
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: .72rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 700px) {
+  .control > .toggle { min-width: 0; padding-inline: 5px; }
+}

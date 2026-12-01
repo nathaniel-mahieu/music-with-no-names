@@ -44,6 +44,7 @@ import { VoiceLab } from "./VoiceLab";
 import { TechnicalNotesLab } from "./TechnicalNotesLab";
 import { ColorTextureLab } from "./ColorTextureLab";
 import { PitchVisualSettingsMenu } from "./PitchVisualSettings";
+import { HumMonitorToggle } from "./SiteHumMonitor";
 
 type Timbre = "sine" | "harmonic";
 type LabId = "guide" | "ratio" | "scale" | "piano" | "voice" | "ear" | "harmony" | "rhythm" | "journey" | "recording" | "atlas" | "personal" | "technical" | "color-texture";
@@ -803,7 +804,10 @@ export function RatioLab() {
               ))}
             </div>
           </details>
-          <PitchVisualSettingsMenu />
+          <div className="site-listening-controls">
+            <HumMonitorToggle />
+            <PitchVisualSettingsMenu />
+          </div>
         </nav>
       </header>
 

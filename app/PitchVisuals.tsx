@@ -2,8 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { getPitchClassColor, PITCH_CLASS_COLORS } from "@/lib/piano-pitch-color";
+import { createHumMidiBackground } from "@/lib/hum-midi-background";
 import { GRAND_STAFF_LINES, pitchStaffLedgerSteps, pitchStaffStep } from "@/lib/piano-pitch-staff";
 import { DEFAULT_PITCH_VISUAL_SETTINGS, PITCH_VISUAL_SETTINGS_STORAGE_KEY, normalizePitchVisualSettings, parsePitchVisualSettings, serializePitchVisualSettings, type PitchVisualSettings } from "@/lib/piano-pitch-visual-settings";
+import { SiteHumMonitor } from "./SiteHumMonitor";
 import styles from "./PitchVisuals.module.css";
 
 const STAFF_NOTES = Array.from({ length: 128 }, (_, midi) => ({
@@ -15,6 +17,7 @@ const EDGE_RIM_SLOTS = 12;
 
 type MidiVisualEvent = { data: Uint8Array };
 type MidiVisualInput = {
+  state?: string;
   addEventListener?: (type: "midimessage", listener: (event: MidiVisualEvent) => void) => void;
   removeEventListener?: (type: "midimessage", listener: (event: MidiVisualEvent) => void) => void;
 };
@@ -25,6 +28,7 @@ type PitchVisualContextValue = {
   clearFlashes: () => void;
   setPianoActive: (active: boolean) => void;
   rememberMidiInput: (input: MidiVisualInput | null) => void;
+  noteTrainerPlayback: (note: number, durationMs: number, hidden: boolean) => void;
 };
 const PitchVisualContext = createContext<PitchVisualContextValue | null>(null);
 
@@ -42,9 +46,10 @@ function StaffLines() {
   </>;
 }
 
-/** Outside every HUD stacking context; only deliberate played/revealed notes enter here. */
+/** One shared staff for key flashes and opt-in voice, outside the HUD stacking contexts. */
 export function PitchVisualProvider({ children }: { children: ReactNode }) {
   const [settings, setSettingsState] = useState<PitchVisualSettings>(DEFAULT_PITCH_VISUAL_SETTINGS);
+  const [humListening, setHumListening] = useState(false);
   const settingsRef = useRef(settings);
   const foregroundStaffRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
@@ -56,6 +61,22 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
   const pianoActiveRef = useRef(false);
   const midiCleanupRef = useRef<(() => void) | null>(null);
   const midiInputRef = useRef<MidiVisualInput | null>(null);
+  const [midiBackground] = useState(createHumMidiBackground);
+  const trainerToneRef = useRef<{ note: number; until: number; hidden: boolean } | null>(null);
+
+  const noteTrainerPlayback = useCallback((note: number, durationMs: number, hidden: boolean) => {
+    trainerToneRef.current = { note, until: performance.now() + durationMs, hidden };
+  }, []);
+
+  const getBackgroundNotes = useCallback(() => {
+    const now = performance.now();
+    const tone = trainerToneRef.current;
+    const trainerAudible = tone != null && tone.until > now;
+    if (trainerAudible && tone.hidden) return null;
+    const notes = midiInputRef.current?.state === "disconnected" ? [] : midiBackground.sounding(now);
+    if (trainerAudible && !notes.includes(tone.note)) notes.push(tone.note);
+    return notes;
+  }, [midiBackground]);
 
   const clearFlashes = useCallback(() => {
     for (const ref of [foregroundStaffRef, glowRef, edgeGlowRef, edgeRimRef, noteRef, nameRef]) {
@@ -88,8 +109,15 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
       setSettingsState(saved);
     };
     window.addEventListener("storage", sync);
-    return () => { window.removeEventListener("storage", sync); clearFlashes(); midiCleanupRef.current?.(); };
-  }, [clearFlashes]);
+    return () => {
+      window.removeEventListener("storage", sync);
+      clearFlashes();
+      midiCleanupRef.current?.();
+      midiCleanupRef.current = null;
+      midiInputRef.current = null;
+      midiBackground.clear();
+    };
+  }, [clearFlashes, midiBackground]);
 
   const flashNotes = useCallback((notes: readonly number[]) => {
     const current = settingsRef.current;
@@ -193,49 +221,53 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     midiCleanupRef.current?.();
     midiCleanupRef.current = null;
     midiInputRef.current = input;
+    midiBackground.clear();
     if (!input?.addEventListener || !input.removeEventListener) return;
     // Keep the already-authorized, selected keyboard visual outside Piano too.
     // Piano itself uses its immediate attack path; never duplicate those flashes.
     const onMessage = ({ data }: MidiVisualEvent) => {
+      midiBackground.receive(data, performance.now());
       if (!pianoActiveRef.current && data.length >= 3 && (data[0] & 0xf0) === 0x90 && data[2] > 0) flashNotes([data[1]]);
     };
     input.addEventListener("midimessage", onMessage);
     midiCleanupRef.current = () => input.removeEventListener?.("midimessage", onMessage);
-  }, [flashNotes]);
+  }, [flashNotes, midiBackground]);
 
-  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput]);
-  const staffVisible = settings.mode === "staff" && settings.staffFlash;
+  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, noteTrainerPlayback }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, noteTrainerPlayback]);
+  const staffFlashVisible = settings.mode === "staff" && settings.staffFlash;
   return <PitchVisualContext.Provider value={value}>
-    <div className={`${styles.staff} ${styles.baseline}`} hidden={!staffVisible} aria-hidden="true" data-pitch-staff="background"><StaffLines /></div>
-    {children}
-    <div ref={foregroundStaffRef} className={`${styles.staff} ${styles.foregroundStaff}`} hidden={!staffVisible} aria-hidden="true" data-pitch-staff="foreground-flash"><StaffLines /></div>
-    <div ref={glowRef} className={`${styles.glow} ${settings.mode === "staff" ? styles.staffGlow : styles.verticalGlow}`} data-pitch-visual="glow" data-mode={settings.mode} hidden={!settings.glowFlash} aria-hidden="true">
-      {settings.mode === "staff" ? STAFF_NOTES.map(({ midi, pitchClass, color, step }) => <span key={midi} data-midi-note={midi} data-pitch-class={pitchClass} data-staff-step={step} style={{ "--pitch-glow-color": color, "--pitch-staff-position": step } as CSSProperties}><i className={styles.wash} /></span>) : PITCH_CLASS_COLORS.map(({ pitchClass, color }) => <span key={pitchClass} data-pitch-class={pitchClass} style={{ "--pitch-glow-color": color, "--pitch-glow-position": `${16 + pitchClass * 68 / 11}%` } as CSSProperties} />)}
-    </div>
-    <div ref={edgeGlowRef} className={styles.edgeGlow} data-pitch-visual="edges" hidden={!settings.glowFlash} aria-hidden="true">
-      {PITCH_CLASS_COLORS.map(({ pitchClass, color }) => <span key={pitchClass} data-pitch-class={pitchClass} style={{ "--pitch-glow-color": color } as CSSProperties} />)}
-    </div>
-    <div ref={edgeRimRef} className={styles.edgeRim} data-pitch-visual="edge-rim" hidden={!settings.glowFlash} aria-hidden="true">
-      {PITCH_CLASS_COLORS.map(({ pitchClass, color }) => <span key={pitchClass} data-pitch-class={pitchClass} style={{ "--pitch-glow-color": color } as CSSProperties} />)}
-    </div>
-    <div ref={noteRef} className={styles.notes} data-pitch-visual="note" hidden={settings.mode !== "staff" || !settings.noteFlash} aria-hidden="true">
-      {STAFF_NOTES.map(({ midi, pitchClass, color, step, ledgerSteps }) => <span key={midi} data-midi-note={midi} data-staff-step={step} style={{ "--pitch-glow-color": color, "--pitch-staff-position": step } as CSSProperties}>
-        <svg className={styles.quarterNote} data-quarter-note={midi} viewBox="-2.3 -8 4.6 16" data-stem={step <= (midi >= 60 ? -6 : 6) ? "down" : "up"}>
-          {ledgerSteps.map((ledgerStep) => <line key={ledgerStep} x1="-1.6" x2="1.6" y1={ledgerStep - step} y2={ledgerStep - step} className={styles.quarterLedger} />)}
-          <ellipse cx="0" cy="0" rx="1.15" ry=".78" transform="rotate(-18)" />
-          <path className={styles.quarterStem} d={step <= (midi >= 60 ? -6 : 6) ? "M-1 .24V7" : "M1 -.24V-7"} />
-          {[1, 3, 6, 8, 10].includes(pitchClass) ? <text x="-2.4" y=".7" className={styles.quarterAccidental}>♯</text> : null}
-        </svg>
-        <svg className={styles.taperedNote} viewBox="0 0 1000 32" preserveAspectRatio="none"><path d={TAPERED_NOTE_PATH} /></svg>
-        {ledgerSteps.map((ledgerStep) => <i className={styles.ledger} key={ledgerStep} style={{ "--pitch-staff-position": ledgerStep } as CSSProperties} />)}
-        <i className={styles.notehead} />
-        {[1, 3, 6, 8, 10].includes(pitchClass) ? <b className={styles.accidental}>♯</b> : null}
-      </span>)}
-    </div>
-    <div ref={nameRef} className={styles.names} data-pitch-visual="names" hidden={!settings.nameFlash} aria-hidden="true">
-      {PITCH_CLASS_COLORS.map(({ pitchClass, color, note, alternateNote }) => <span key={pitchClass} data-pitch-class={pitchClass} hidden style={{ "--pitch-glow-color": color } as CSSProperties}>
-        <strong>{note}</strong>{alternateNote ? <small>= {alternateNote}</small> : null}
-      </span>)}
-    </div>
+    <SiteHumMonitor getBackgroundNotes={getBackgroundNotes} onListeningChange={setHumListening}>
+      <div className={`${styles.staff} ${styles.baseline}`} hidden={!staffFlashVisible && !humListening} data-hum-monitoring={humListening} aria-hidden="true" data-pitch-staff="background"><StaffLines /></div>
+      {children}
+      <div ref={foregroundStaffRef} className={`${styles.staff} ${styles.foregroundStaff}`} hidden={!staffFlashVisible} aria-hidden="true" data-pitch-staff="foreground-flash"><StaffLines /></div>
+      <div ref={glowRef} className={`${styles.glow} ${settings.mode === "staff" ? styles.staffGlow : styles.verticalGlow}`} data-pitch-visual="glow" data-mode={settings.mode} hidden={!settings.glowFlash} aria-hidden="true">
+        {settings.mode === "staff" ? STAFF_NOTES.map(({ midi, pitchClass, color, step }) => <span key={midi} data-midi-note={midi} data-pitch-class={pitchClass} data-staff-step={step} style={{ "--pitch-glow-color": color, "--pitch-staff-position": step } as CSSProperties}><i className={styles.wash} /></span>) : PITCH_CLASS_COLORS.map(({ pitchClass, color }) => <span key={pitchClass} data-pitch-class={pitchClass} style={{ "--pitch-glow-color": color, "--pitch-glow-position": `${16 + pitchClass * 68 / 11}%` } as CSSProperties} />)}
+      </div>
+      <div ref={edgeGlowRef} className={styles.edgeGlow} data-pitch-visual="edges" hidden={!settings.glowFlash} aria-hidden="true">
+        {PITCH_CLASS_COLORS.map(({ pitchClass, color }) => <span key={pitchClass} data-pitch-class={pitchClass} style={{ "--pitch-glow-color": color } as CSSProperties} />)}
+      </div>
+      <div ref={edgeRimRef} className={styles.edgeRim} data-pitch-visual="edge-rim" hidden={!settings.glowFlash} aria-hidden="true">
+        {PITCH_CLASS_COLORS.map(({ pitchClass, color }) => <span key={pitchClass} data-pitch-class={pitchClass} style={{ "--pitch-glow-color": color } as CSSProperties} />)}
+      </div>
+      <div ref={noteRef} className={styles.notes} data-pitch-visual="note" hidden={settings.mode !== "staff" || !settings.noteFlash} aria-hidden="true">
+        {STAFF_NOTES.map(({ midi, pitchClass, color, step, ledgerSteps }) => <span key={midi} data-midi-note={midi} data-staff-step={step} style={{ "--pitch-glow-color": color, "--pitch-staff-position": step } as CSSProperties}>
+          <svg className={styles.quarterNote} data-quarter-note={midi} viewBox="-2.3 -8 4.6 16" data-stem={step <= (midi >= 60 ? -6 : 6) ? "down" : "up"}>
+            {ledgerSteps.map((ledgerStep) => <line key={ledgerStep} x1="-1.6" x2="1.6" y1={ledgerStep - step} y2={ledgerStep - step} className={styles.quarterLedger} />)}
+            <ellipse cx="0" cy="0" rx="1.15" ry=".78" transform="rotate(-18)" />
+            <path className={styles.quarterStem} d={step <= (midi >= 60 ? -6 : 6) ? "M-1 .24V7" : "M1 -.24V-7"} />
+            {[1, 3, 6, 8, 10].includes(pitchClass) ? <text x="-2.4" y=".7" className={styles.quarterAccidental}>♯</text> : null}
+          </svg>
+          <svg className={styles.taperedNote} viewBox="0 0 1000 32" preserveAspectRatio="none"><path d={TAPERED_NOTE_PATH} /></svg>
+          {ledgerSteps.map((ledgerStep) => <i className={styles.ledger} key={ledgerStep} style={{ "--pitch-staff-position": ledgerStep } as CSSProperties} />)}
+          <i className={styles.notehead} />
+          {[1, 3, 6, 8, 10].includes(pitchClass) ? <b className={styles.accidental}>♯</b> : null}
+        </span>)}
+      </div>
+      <div ref={nameRef} className={styles.names} data-pitch-visual="names" hidden={!settings.nameFlash} aria-hidden="true">
+        {PITCH_CLASS_COLORS.map(({ pitchClass, color, note, alternateNote }) => <span key={pitchClass} data-pitch-class={pitchClass} hidden style={{ "--pitch-glow-color": color } as CSSProperties}>
+          <strong>{note}</strong>{alternateNote ? <small>= {alternateNote}</small> : null}
+        </span>)}
+      </div>
+    </SiteHumMonitor>
   </PitchVisualContext.Provider>;
 }
