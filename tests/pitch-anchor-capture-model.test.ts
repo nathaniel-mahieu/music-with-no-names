@@ -60,103 +60,47 @@ test("RMS centers input and analysis buffers stay bounded", () => {
   }
 });
 
-function pianoAndHum(notes: readonly number[], options: {
-  sampleRate?: number;
-  delay?: number;
-  partials?: readonly number[];
-  pianoAmplitude?: number;
-  phaseSpread?: boolean;
-  attack?: boolean;
-  humHz?: number;
-  humAmplitude?: number;
-  vibratoCents?: number;
-  detuneCents?: number;
-} = {}) {
-  const rate = options.sampleRate ?? 48_000;
-  const samples = new Float32Array(humAnalysisFftSize(rate));
-  const partials = options.partials ?? Array.from({ length: 8 }, (_, index) => 1 / (index + 1) ** 1.4);
-  const amplitude = options.pianoAmplitude ?? .07;
-  let voicePhase = 0;
-  for (let index = 0; index < samples.length; index += 1) {
-    const local = index / rate;
-    const t = (options.delay ?? 0) + local;
-    const envelope = options.attack ? (1 - Math.exp(-150 * t)) * Math.exp(-3 * t) : 1;
-    notes.forEach((midi, noteIndex) => {
-      const fundamental = 440 * 2 ** ((midi - 69) / 12);
-      partials.forEach((partial, partialIndex) => {
-        const phase = options.phaseSpread ? noteIndex * .43 + (partialIndex + 1) * .12 : 0;
-        samples[index] += amplitude * partial * envelope * Math.sin(2 * Math.PI * fundamental * (partialIndex + 1) * t + phase);
-      });
-    });
-    if (options.humHz) {
-      const cents = (options.detuneCents ?? 0) + (options.vibratoCents ?? 0) * Math.sin(2 * Math.PI * 5 * local);
-      voicePhase += 2 * Math.PI * options.humHz * 2 ** (cents / 1200) / rate;
-      samples[index] += (options.humAmplitude ?? .004) * (Math.sin(voicePhase) + .35 * Math.sin(voicePhase * 2) + .15 * Math.sin(voicePhase * 3));
-    }
-  }
-  return samples;
+function withNoise(samples: Float32Array, amplitude: number, seedInput = 27) {
+  let seed = seedInput;
+  return Float32Array.from(samples, (sample) => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return sample + (seed / 2 ** 32 - .5) * amplitude;
+  });
 }
 
-test("MIDI-informed analysis rejects piano chords and their near-coincident beating partials", () => {
-  const notes = [60, 64, 67];
-  for (const delay of [0, .11, .19, .23, 7.1]) {
-    for (const phaseSpread of [false, true]) {
-      const samples = pianoAndHum(notes, { delay, phaseSpread, partials: [.043, .018, .009], pianoAmplitude: 1 });
-      assert.equal(analyzeAnchorHum(samples, 48_000, notes), null, `piano-only chord at phase ${delay}, mixed phases ${phaseSpread}`);
+test("very quiet periodic hum below the old RMS floor is detected on its first window", () => {
+  for (const rate of [8_000, 44_100, 48_000, 96_000]) {
+    for (const hz of [55, 82.4069, 130.8128, 220, 440, 880]) {
+      const samples = signal(hz, rate, .0003, [1, .35, .15]);
+      const rms = humInputRms(samples);
+      assert(rms > .00018 && rms < .0005, `fixture RMS ${rms}`);
+      const detected = analyzeAnchorHum(samples, rate);
+      assert(detected, `${hz} Hz quiet hum at ${rate} Hz sample rate`);
+      assert(Math.abs(1200 * Math.log2(detected.frequencyHz / hz)) < 25);
     }
   }
 });
 
-test("known piano attacks and decays remain unknown instead of becoming humming notes", () => {
-  for (const notes of [[48], [60], [69], [60, 64, 67], [48, 55, 60], [48, 52, 55, 59, 62]]) {
-    for (const delay of [0, .02, .09, .23]) {
-      const samples = pianoAndHum(notes, { delay, attack: true, phaseSpread: true });
-      assert.equal(analyzeAnchorHum(samples, 48_000, notes), null, `${notes} at ${delay}`);
+test("quiet harmonic hum remains detectable with modest microphone noise", () => {
+  for (const rate of [8_000, 44_100, 48_000, 96_000]) {
+    for (const hz of [82.4069, 130.8128, 220, 440]) {
+      const samples = withNoise(signal(hz, rate, .00033, [1, .35, .15], 18), .0004);
+      assert(humInputRms(samples) < .0005);
+      const detected = analyzeAnchorHum(samples, rate);
+      assert(detected, `${hz} Hz noisy quiet hum at ${rate} Hz sample rate`);
+      assert(Math.abs(1200 * Math.log2(detected.frequencyHz / hz)) < 40);
     }
   }
 });
 
-test("a quiet different-pitch hum is recovered over a much louder known piano chord", () => {
-  const notes = [60, 64, 67];
-  for (const rate of [44_100, 48_000, 96_000]) {
-    for (const hz of [82.4069, 130.8128, 196, 220, 440]) {
-      const samples = pianoAndHum(notes, { sampleRate: rate, delay: .1, phaseSpread: true, humHz: hz, humAmplitude: .004 });
-      const detected = analyzeAnchorHum(samples, rate, notes);
-      assert(detected, `${hz} Hz hum over piano at ${rate} Hz`);
-      assert(Math.abs(1200 * Math.log2(detected.frequencyHz / hz)) < 25, `${hz} Hz hum, found ${detected.frequencyHz}`);
+test("lowering the RMS floor does not turn quiet nonperiodic noise into pitch", () => {
+  for (const rate of [8_000, 44_100, 48_000, 96_000]) {
+    for (const amplitude of [.0005, .002, .05]) {
+      for (const seed of [27, 117, 805]) {
+        const samples = withNoise(new Float32Array(humAnalysisFftSize(rate)), amplitude, seed);
+        assert.equal(analyzeAnchorHum(samples, rate), null, `noise at ${rate} Hz, amplitude ${amplitude}, seed ${seed}`);
+      }
     }
   }
-});
-
-test("the hum can survive a decaying piano attack after the initial transient", () => {
-  const notes = [60, 64, 67];
-  const samples = pianoAndHum(notes, { delay: .09, attack: true, phaseSpread: true, humHz: 220, humAmplitude: .006 });
-  const detected = analyzeAnchorHum(samples, 48_000, notes);
-  assert(detected);
-  assert(Math.abs(1200 * Math.log2(detected.frequencyHz / 220)) < 25);
-});
-
-test("independent detuning or vibrato can preserve a voice near a known piano pitch", () => {
-  const frequency = 440 * 2 ** ((60 - 69) / 12);
-  for (const options of [{ vibratoCents: 35 }, { detuneCents: 30 }]) {
-    const samples = pianoAndHum([60], { humHz: frequency, humAmplitude: .008, phaseSpread: true, ...options });
-    const detected = analyzeAnchorHum(samples, 48_000, [60]);
-    assert(detected, JSON.stringify(options));
-    assert.equal(detected.nearestMidi, 60);
-    const target = frequency * 2 ** ((options.detuneCents ?? 0) / 1200);
-    assert(Math.abs(1200 * Math.log2(detected.frequencyHz / target)) < 50);
-  }
-});
-
-test("a perfectly steady exact-unison mixture is ambiguous rather than claimed as voice", () => {
-  const frequency = 440 * 2 ** ((60 - 69) / 12);
-  const samples = pianoAndHum([60], { humHz: frequency, humAmplitude: .008, phaseSpread: true });
-  assert.equal(analyzeAnchorHum(samples, 48_000, [60]), null);
-});
-
-test("silence and invalid MIDI priors do not change the ordinary hum path", () => {
-  assert.equal(analyzeAnchorHum(new Float32Array(8192), 48_000, [60, 64, 67]), null);
-  const samples = signal(196);
-  assert.deepEqual(analyzeAnchorHum(samples, 48_000, []), analyzeAnchorHum(samples, 48_000));
-  assert.deepEqual(analyzeAnchorHum(samples, 48_000, [NaN, -1, 300, 60.3]), analyzeAnchorHum(samples, 48_000));
+  assert.equal(analyzeAnchorHum(signal(220, 48_000, .0001), 48_000), null);
 });

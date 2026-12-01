@@ -3,14 +3,18 @@
 import { useEffect, useId, useRef } from "react";
 import { setAllPitchVisualEffects } from "@/lib/piano-pitch-visual-settings";
 import { usePitchVisuals } from "./PitchVisuals";
+import { useSiteHumMonitor } from "./SiteHumMonitor";
 import styles from "./PitchVisualSettings.module.css";
 
 /** One site-level control: preferences survive changing labs and reloading. */
 export function PitchVisualSettingsMenu() {
   const { settings, setSettings } = usePitchVisuals();
+  const { inputs, inputId, selectInput, inputLabel, phase } = useSiteHumMonitor();
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const descriptionId = useId();
   const modeId = useId();
+  const microphoneId = useId();
+  const microphoneDescriptionId = useId();
   const allOn = settings.glowFlash && settings.noteFlash && settings.staffFlash && settings.nameFlash;
   const allOff = !settings.glowFlash && !settings.noteFlash && !settings.staffFlash && !settings.nameFlash;
 
@@ -76,6 +80,16 @@ export function PitchVisualSettingsMenu() {
         </label>
       </fieldset>
       {settings.mode === "vertical" ? <small className={styles.modeNote}>Glow and note names work in this layout. Your tapered-note and staff preferences are kept for staff layout.</small> : null}
+      <div className={styles.microphone}>
+        <label className={styles.mode} htmlFor={microphoneId}>
+          <span>Hum microphone</span>
+          <select id={microphoneId} value={inputId} disabled={phase === "requesting"} aria-describedby={microphoneDescriptionId} onChange={(event) => selectInput(event.target.value)}>
+            <option value="">System default</option>
+            {inputs.map((input) => <option key={input.deviceId} value={input.deviceId}>{input.label}</option>)}
+          </select>
+        </label>
+        <small id={microphoneDescriptionId}>{inputLabel ? `Using ${inputLabel}` : !inputs.length ? "Start Hum to unlock microphone names." : "Choose the microphone Hum listens to."}</small>
+      </div>
       <p id={descriptionId}>Responds to your played keys, without adding sound. Hidden reference notes stay hidden.</p>
     </div>
   </details>;

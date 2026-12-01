@@ -72,6 +72,7 @@
 .mode { display: grid; gap: 6px; color: var(--muted); font-size: .65rem; }
 .mode select {
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--line-strong);
@@ -81,6 +82,10 @@
   font: inherit;
   font-size: .71rem;
 }
+.mode select:disabled { opacity: .5; cursor: wait; }
+
+.microphone { display: grid; min-width: 0; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.microphone > small { color: var(--muted); font-size: .61rem; line-height: 1.45; overflow-wrap: anywhere; }
 
 .effects {
   display: grid;
@@ -119,5 +124,6 @@
   .mode,
   .effects legend,
   .effects small,
+  .microphone > small,
   .panel > p { color: CanvasText; }
 }

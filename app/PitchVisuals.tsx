@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { getPitchClassColor, PITCH_CLASS_COLORS } from "@/lib/piano-pitch-color";
-import { createHumMidiBackground } from "@/lib/hum-midi-background";
 import { GRAND_STAFF_LINES, pitchStaffLedgerSteps, pitchStaffStep } from "@/lib/piano-pitch-staff";
 import { DEFAULT_PITCH_VISUAL_SETTINGS, PITCH_VISUAL_SETTINGS_STORAGE_KEY, normalizePitchVisualSettings, parsePitchVisualSettings, serializePitchVisualSettings, type PitchVisualSettings } from "@/lib/piano-pitch-visual-settings";
 import { SiteHumMonitor } from "./SiteHumMonitor";
@@ -17,7 +16,6 @@ const EDGE_RIM_SLOTS = 12;
 
 type MidiVisualEvent = { data: Uint8Array };
 type MidiVisualInput = {
-  state?: string;
   addEventListener?: (type: "midimessage", listener: (event: MidiVisualEvent) => void) => void;
   removeEventListener?: (type: "midimessage", listener: (event: MidiVisualEvent) => void) => void;
 };
@@ -28,7 +26,7 @@ type PitchVisualContextValue = {
   clearFlashes: () => void;
   setPianoActive: (active: boolean) => void;
   rememberMidiInput: (input: MidiVisualInput | null) => void;
-  noteTrainerPlayback: (note: number, durationMs: number, hidden: boolean) => void;
+  suppressHumForReference: (durationMs: number) => void;
 };
 const PitchVisualContext = createContext<PitchVisualContextValue | null>(null);
 
@@ -61,22 +59,15 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
   const pianoActiveRef = useRef(false);
   const midiCleanupRef = useRef<(() => void) | null>(null);
   const midiInputRef = useRef<MidiVisualInput | null>(null);
-  const [midiBackground] = useState(createHumMidiBackground);
-  const trainerToneRef = useRef<{ note: number; until: number; hidden: boolean } | null>(null);
+  const suppressHumUntilRef = useRef(0);
 
-  const noteTrainerPlayback = useCallback((note: number, durationMs: number, hidden: boolean) => {
-    trainerToneRef.current = { note, until: performance.now() + durationMs, hidden };
+  const suppressHumForReference = useCallback((durationMs: number) => {
+    if (Number.isFinite(durationMs) && durationMs > 0) {
+      suppressHumUntilRef.current = Math.max(suppressHumUntilRef.current, performance.now() + durationMs);
+    }
   }, []);
 
-  const getBackgroundNotes = useCallback(() => {
-    const now = performance.now();
-    const tone = trainerToneRef.current;
-    const trainerAudible = tone != null && tone.until > now;
-    if (trainerAudible && tone.hidden) return null;
-    const notes = midiInputRef.current?.state === "disconnected" ? [] : midiBackground.sounding(now);
-    if (trainerAudible && !notes.includes(tone.note)) notes.push(tone.note);
-    return notes;
-  }, [midiBackground]);
+  const isTrainerReferencePlaying = useCallback(() => performance.now() < suppressHumUntilRef.current, []);
 
   const clearFlashes = useCallback(() => {
     for (const ref of [foregroundStaffRef, glowRef, edgeGlowRef, edgeRimRef, noteRef, nameRef]) {
@@ -115,9 +106,9 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
       midiCleanupRef.current?.();
       midiCleanupRef.current = null;
       midiInputRef.current = null;
-      midiBackground.clear();
+      suppressHumUntilRef.current = 0;
     };
-  }, [clearFlashes, midiBackground]);
+  }, [clearFlashes]);
 
   const flashNotes = useCallback((notes: readonly number[]) => {
     const current = settingsRef.current;
@@ -221,22 +212,20 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     midiCleanupRef.current?.();
     midiCleanupRef.current = null;
     midiInputRef.current = input;
-    midiBackground.clear();
     if (!input?.addEventListener || !input.removeEventListener) return;
     // Keep the already-authorized, selected keyboard visual outside Piano too.
     // Piano itself uses its immediate attack path; never duplicate those flashes.
     const onMessage = ({ data }: MidiVisualEvent) => {
-      midiBackground.receive(data, performance.now());
       if (!pianoActiveRef.current && data.length >= 3 && (data[0] & 0xf0) === 0x90 && data[2] > 0) flashNotes([data[1]]);
     };
     input.addEventListener("midimessage", onMessage);
     midiCleanupRef.current = () => input.removeEventListener?.("midimessage", onMessage);
-  }, [flashNotes, midiBackground]);
+  }, [flashNotes]);
 
-  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, noteTrainerPlayback }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, noteTrainerPlayback]);
+  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference]);
   const staffFlashVisible = settings.mode === "staff" && settings.staffFlash;
   return <PitchVisualContext.Provider value={value}>
-    <SiteHumMonitor getBackgroundNotes={getBackgroundNotes} onListeningChange={setHumListening}>
+    <SiteHumMonitor isTrainerReferencePlaying={isTrainerReferencePlaying} onListeningChange={setHumListening}>
       <div className={`${styles.staff} ${styles.baseline}`} hidden={!staffFlashVisible && !humListening} data-hum-monitoring={humListening} aria-hidden="true" data-pitch-staff="background"><StaffLines /></div>
       {children}
       <div ref={foregroundStaffRef} className={`${styles.staff} ${styles.foregroundStaff}`} hidden={!staffFlashVisible} aria-hidden="true" data-pitch-staff="foreground-flash"><StaffLines /></div>

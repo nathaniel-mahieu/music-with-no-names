@@ -4413,7 +4413,7 @@ export function PianoLab() {
   const [rememberedFrame, setRememberedFrame] = useState<ScaleCandidate | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const [nowMs, setNowMs] = useState(0);
-  const { flashNotes: showPitchAttacks, clearFlashes, setPianoActive, noteTrainerPlayback } = usePitchVisuals();
+  const { flashNotes: showPitchAttacks, clearFlashes, setPianoActive, suppressHumForReference } = usePitchVisuals();
   const { playTone, stopTone } = usePianoTrainerTone();
   const toneVisualTokenRef = useRef(0);
 
@@ -4425,10 +4425,10 @@ export function PianoLab() {
     const token = ++toneVisualTokenRef.current;
     if (!revealPitchColor) clearFlashes();
     const played = await playTone(note, sound);
-    if (played) noteTrainerPlayback(note, PIANO_TRAINER_TONE_DURATION_MS + 260, !revealPitchColor);
+    if (played && !revealPitchColor) suppressHumForReference(PIANO_TRAINER_TONE_DURATION_MS + 260);
     if (played && revealPitchColor && token === toneVisualTokenRef.current) showPitchAttacks([note]);
     return played;
-  }, [playTone, showPitchAttacks, clearFlashes, noteTrainerPlayback]);
+  }, [playTone, showPitchAttacks, clearFlashes, suppressHumForReference]);
 
   useEffect(() => { frozenRef.current = frozen; }, [frozen]);
 

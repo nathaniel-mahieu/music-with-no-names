@@ -78,7 +78,6 @@ import {
 } from "../lib/piano-model.ts";
 import { PITCH_CLASS_COLORS, getPitchClassColor, pitchClassColor } from "../lib/piano-pitch-color.ts";
 import { GRAND_STAFF_LINES, MIDDLE_C_MIDI, continuousPitchStaffStep, grandStaffPosition, pitchStaffLedgerSteps, pitchStaffStep } from "../lib/piano-pitch-staff.ts";
-import { createHumMidiBackground } from "../lib/hum-midi-background.ts";
 
 test("maps equal-tempered MIDI notes to physical frequency", () => {
   assert.equal(frequencyFromMidi(69), 440);
@@ -129,27 +128,6 @@ test("live pitch moves continuously through accidentals while landing on the wri
   assert.equal(continuousPitchStaffStep(61), -.5);
   assert.equal(continuousPitchStaffStep(59.5), .5);
   assert.ok(Math.abs(continuousPitchStaffStep(72.4) - continuousPitchStaffStep(60.4) + 7) < 1e-12);
-});
-
-test("hum filtering keeps MIDI evidence through sustain and release without leaking across channels", () => {
-  const background = createHumMidiBackground();
-  const send = (time: number, ...bytes: number[]) => background.receive(Uint8Array.from(bytes), time);
-  send(0, 0x90, 60, 100);
-  send(10, 0x91, 60, 80);
-  send(20, 0xb0, 64, 127);
-  send(30, 0x90, 60, 0);
-  assert.deepEqual(background.sounding(1_000), [60]);
-  send(1_000, 0xb0, 64, 0);
-  assert.deepEqual(background.sounding(1_600), [60], "channel 2 still holds the same pitch");
-  send(1_600, 0x81, 60, 0);
-  assert.deepEqual(background.sounding(1_850), [60], "a released piano pitch may still be audible");
-  assert.deepEqual(background.sounding(2_100), []);
-  send(2_100, 0x90, 64, 90);
-  send(2_110, 0xb0, 123, 0);
-  assert.deepEqual(background.sounding(3_000), []);
-  send(3_000, 0x90, 67, 90);
-  background.clear();
-  assert.deepEqual(background.sounding(3_001), []);
 });
 
 test("ledger-range pitch coordinates remain unsquashed and invalid keys fail explicitly", () => {

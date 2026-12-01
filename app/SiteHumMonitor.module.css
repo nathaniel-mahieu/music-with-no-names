@@ -23,13 +23,13 @@
   background: color-mix(in srgb, #b2ded0 11%, var(--background));
   color: #d8f6ec;
 }
-.toggle[aria-pressed="true"] > i { opacity: 1; }
+.toggle[data-signal="true"] > i { opacity: 1; box-shadow: 0 0 6px currentColor; }
 
 .notice {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 121;
+  z-index: 119;
   width: max-content;
   max-width: min(17rem, calc(100vw - 100px));
   margin: 0;
@@ -40,6 +40,7 @@
   color: var(--foreground);
   font-size: .72rem;
   line-height: 1.4;
+  pointer-events: none;
 }
 
 @media (max-width: 700px) {

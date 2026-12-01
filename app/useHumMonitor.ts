@@ -4,38 +4,57 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { analyzeAnchorHum, humAnalysisFftSize, humInputRms, stableHumFrequency } from "@/lib/pitch-anchor-capture-model";
 
 type HumMonitorPhase = "ready" | "requesting" | "listening";
+type HumInput = { deviceId: string; label: string };
 type HumMonitorState = {
   phase: HumMonitorPhase;
   pitchMidi: number | null;
+  hasSignal: boolean;
+  inputLabel: string;
+  warning: boolean;
   notice: string;
 };
 
 const INITIAL_STATE: HumMonitorState = {
   phase: "ready",
   pitchMidi: null,
+  hasSignal: false,
+  inputLabel: "",
+  warning: false,
   notice: "",
 };
+const SIGNAL_FLOOR = .00012;
 
 /** One opt-in microphone session that can remain mounted across lab changes. */
-export function useHumMonitor({ getBackgroundNotes }: {
-  getBackgroundNotes: () => readonly number[] | null;
+export function useHumMonitor({ isTrainerReferencePlaying }: {
+  isTrainerReferencePlaying: () => boolean;
 }) {
   const [state, setState] = useState<HumMonitorState>(INITIAL_STATE);
   const [steadyFrequencyHz, setSteadyFrequencyHz] = useState<number | null>(null);
+  const [inputs, setInputs] = useState<HumInput[]>([]);
+  const [inputId, setInputId] = useState("");
   const mounted = useRef(false);
   const phase = useRef<HumMonitorPhase>("ready");
   const cancel = useRef<(() => void) | null>(null);
-  const background = useRef(getBackgroundNotes);
-  background.current = getBackgroundNotes;
 
   const stop = useCallback((notice = "") => {
     cancel.current?.();
     phase.current = "ready";
-    if (mounted.current) setState({ phase: "ready", pitchMidi: null, notice });
+    if (mounted.current) setState({ ...INITIAL_STATE, notice, warning: Boolean(notice) });
+  }, []);
+
+  const refreshInputs = useCallback(async () => {
+    try {
+      const devices = await navigator.mediaDevices?.enumerateDevices?.();
+      if (!mounted.current || !devices) return;
+      setInputs(devices.filter(({ kind, deviceId }) => kind === "audioinput" && deviceId && deviceId !== "default" && deviceId !== "communications")
+        .map(({ deviceId, label }, index) => ({ deviceId, label: label || `Microphone ${index + 1}` })));
+    } catch { /* The default input is available even when device names are hidden. */ }
   }, []);
 
   useEffect(() => {
     mounted.current = true;
+    void refreshInputs();
+    const devices = navigator.mediaDevices;
     const onVisibility = () => {
       if (document.hidden && cancel.current) stop("Hum monitor stopped while this page was hidden. Start again when you’re ready.");
     };
@@ -44,27 +63,29 @@ export function useHumMonitor({ getBackgroundNotes }: {
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
+    devices?.addEventListener?.("devicechange", refreshInputs);
     return () => {
       mounted.current = false;
       cancel.current?.();
       phase.current = "ready";
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", onPageHide);
+      devices?.removeEventListener?.("devicechange", refreshInputs);
     };
-  }, [stop]);
+  }, [refreshInputs, stop]);
 
-  const start = useCallback(async () => {
+  const start = useCallback(async (deviceId: string) => {
     const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!navigator.mediaDevices?.getUserMedia || !Context) {
       if (mounted.current) setState({
-        phase: "ready", pitchMidi: null,
+        ...INITIAL_STATE, warning: true,
         notice: "Microphone analysis needs a microphone-capable browser over HTTPS or localhost.",
       });
       return;
     }
     cancel.current?.();
     phase.current = "requesting";
-    setState({ phase: "requesting", pitchMidi: null, notice: "Allow microphone access to follow your hum. Audio stays in this tab." });
+    setState({ ...INITIAL_STATE, phase: "requesting", notice: "Allow microphone access to follow your hum. Audio stays in this tab." });
 
     let context: AudioContext | undefined;
     let stream: MediaStream | undefined;
@@ -98,7 +119,7 @@ export function useHumMonitor({ getBackgroundNotes }: {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: { ideal: 1 },
-          deviceId: { ideal: "default" },
+          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
           echoCancellation: { ideal: false },
           noiseSuppression: { ideal: false },
           autoGainControl: { ideal: true },
@@ -119,6 +140,8 @@ export function useHumMonitor({ getBackgroundNotes }: {
       if (!track || track.readyState === "ended") throw new Error("No active microphone track");
 
       const source = context.createMediaStreamSource(stream);
+      const rawAnalyser = context.createAnalyser();
+      rawAnalyser.fftSize = 2_048;
       const highPass = context.createBiquadFilter();
       highPass.type = "highpass";
       highPass.frequency.value = 40;
@@ -129,32 +152,38 @@ export function useHumMonitor({ getBackgroundNotes }: {
       lowPass.Q.value = Math.SQRT1_2;
       const analyser = context.createAnalyser();
       analyser.fftSize = humAnalysisFftSize(context.sampleRate);
-      nodes.push(source, highPass, lowPass, analyser);
-      // Analysis only: never route the microphone to the speakers.
-      source.connect(highPass).connect(lowPass).connect(analyser);
+      const silentOutput = context.createGain();
+      silentOutput.gain.value = 0;
+      nodes.push(source, rawAnalyser, highPass, lowPass, analyser, silentOutput);
+      // Keep the analysis graph pulled by the audio engine with a silent output.
+      source.connect(rawAnalyser).connect(highPass).connect(lowPass).connect(analyser).connect(silentOutput).connect(context.destination);
+      const rawSamples = new Float32Array(rawAnalyser.fftSize);
       const samples = new Float32Array(analyser.fftSize);
       const sampleRate = context.sampleRate;
       const label = track.label || "system default microphone";
       const listeningNotice = `Listening through ${label}. Audio stays in this tab.`;
+      const noSignalNotice = `No sound from ${label}. Check its mute switch or choose your webcam in Visuals.`;
+      const mutedNotice = `Microphone muted or paused. Check ${label} in Visuals.`;
       let priorFrequency: number | null = null;
-      let candidate: { frequencyHz: number; frames: number } | null = null;
       let stable: number[] = [];
       let missingFrames = 0;
-      let wasVoiced = false;
+      let noSignalFrames = 0;
+      let lastSignalAt = -Infinity;
       phase.current = "listening";
-      setState({ phase: "listening", pitchMidi: null, notice: listeningNotice });
+      setState({ ...INITIAL_STATE, phase: "listening", inputLabel: label, warning: track.muted, notice: track.muted ? mutedNotice : listeningNotice });
+      void refreshInputs();
 
       track.onmute = () => {
         if (stopped) return;
         priorFrequency = null;
-        candidate = null;
         stable = [];
         missingFrames = 0;
-        wasVoiced = false;
-        setState({ phase: "listening", pitchMidi: null, notice: "Microphone muted or paused. Check its mute switch or browser input settings." });
+        noSignalFrames = 0;
+        lastSignalAt = -Infinity;
+        setState((current) => ({ ...current, pitchMidi: null, hasSignal: false, warning: true, notice: mutedNotice }));
       };
       track.onunmute = () => {
-        if (!stopped) setState((current) => ({ ...current, notice: listeningNotice }));
+        if (!stopped) setState((current) => ({ ...current, notice: listeningNotice, warning: false }));
       };
       track.onended = () => {
         if (!stopped) stop("Microphone disconnected. Check your system input and start again.");
@@ -163,43 +192,35 @@ export function useHumMonitor({ getBackgroundNotes }: {
         if (!stopped && context?.state !== "running") stop("Microphone paused. Start the hum monitor again when you’re ready.");
       };
       timer = window.setInterval(() => {
-        if (stopped || !mounted.current) return;
+        if (stopped || !mounted.current || track.muted) return;
         analyser.getFloatTimeDomainData(samples);
-        const backgroundNotes = background.current();
+        rawAnalyser.getFloatTimeDomainData(rawSamples);
+        const now = performance.now();
         // Hidden quiz references must never become visible through microphone bleed.
-        if (backgroundNotes == null) {
+        const hiddenReference = isTrainerReferencePlaying();
+        const pitch = hiddenReference ? null : analyzeAnchorHum(samples, sampleRate);
+        const heardSound = pitch != null || humInputRms(rawSamples) >= SIGNAL_FLOOR;
+        if (heardSound) lastSignalAt = now;
+        noSignalFrames = heardSound ? 0 : noSignalFrames + 1;
+        const hasSignal = now - lastSignalAt < 300;
+        if (hiddenReference) {
           priorFrequency = null;
-          candidate = null;
           stable = [];
-          wasVoiced = false;
-          missingFrames = 0;
-          setState((current) => current.pitchMidi == null ? current : { ...current, pitchMidi: null });
-          return;
+          missingFrames = 3;
         }
-        let pitch = track.muted ? null : analyzeAnchorHum(samples, sampleRate, backgroundNotes);
-        // In a MIDI mix, require a short coherent onset or pitch jump. A
-        // transient left after piano subtraction should not draw a whole note.
-        if (pitch && backgroundNotes.length && (priorFrequency == null || Math.abs(1200 * Math.log2(pitch.frequencyHz / priorFrequency)) >= 180)) {
-          const frames = candidate && Math.abs(1200 * Math.log2(pitch.frequencyHz / candidate.frequencyHz)) <= 80
-            ? candidate.frames + 1 : 1;
-          candidate = { frequencyHz: pitch.frequencyHz, frames };
-          if (candidate.frames < 3) pitch = null;
-          else candidate = null;
-        } else candidate = null;
         if (!pitch) {
           missingFrames += 1;
           if (missingFrames >= 3) {
             priorFrequency = null;
             stable = [];
-            wasVoiced = false;
-            setState((current) => current.pitchMidi == null ? current : { ...current, pitchMidi: null });
           }
-          if (missingFrames === 12 && !track.muted) {
-            const notice = humInputRms(samples) < .0002
-              ? "No microphone signal yet. Check your system input and microphone mute."
-              : `Listening through ${label}. Hum or sing a note.`;
-            setState((current) => ({ ...current, notice }));
-          }
+          const warning = noSignalFrames >= 16;
+          const notice = warning ? noSignalNotice : listeningNotice;
+          setState((current) => {
+            const pitchMidi = missingFrames >= 3 ? null : current.pitchMidi;
+            if (pitchMidi === current.pitchMidi && hasSignal === current.hasSignal && warning === current.warning) return current;
+            return { ...current, pitchMidi, hasSignal, notice, warning };
+          });
           return;
         }
         missingFrames = 0;
@@ -210,12 +231,9 @@ export function useHumMonitor({ getBackgroundNotes }: {
         if (jump >= 180) stable = [];
         priorFrequency = frequencyHz;
         const pitchMidi = 69 + 12 * Math.log2(frequencyHz / 440);
-        const restoreNotice = !wasVoiced;
-        wasVoiced = true;
         setState((current) => {
-          const notice = restoreNotice ? listeningNotice : current.notice;
-          if (current.pitchMidi != null && Math.abs(current.pitchMidi - pitchMidi) < .002 && current.notice === notice) return current;
-          return { phase: "listening", pitchMidi, notice };
+          if (current.pitchMidi != null && Math.abs(current.pitchMidi - pitchMidi) < .002 && current.hasSignal && !current.warning) return current;
+          return { ...current, pitchMidi, hasSignal: true, warning: false, notice: listeningNotice };
         });
         stable = [...stable, frequencyHz].slice(-5);
         const steady = stableHumFrequency(stable);
@@ -224,6 +242,12 @@ export function useHumMonitor({ getBackgroundNotes }: {
     } catch (error) {
       if (stopped || !mounted.current) return;
       const name = error instanceof Error || error instanceof DOMException ? error.name : "";
+      if (deviceId && (name === "NotFoundError" || name === "OverconstrainedError")) {
+        setInputId("");
+        void refreshInputs();
+        stop("That microphone is unavailable. Choose another in Visuals or restart Hum to use the default.");
+        return;
+      }
       stop(name === "NotAllowedError" || name === "SecurityError"
         ? "Allow microphone access for this site in your browser, then start the hum monitor again."
         : name === "NotFoundError" || name === "OverconstrainedError"
@@ -232,13 +256,19 @@ export function useHumMonitor({ getBackgroundNotes }: {
             ? "The microphone is busy or unavailable. Close other microphone apps and try again."
             : "The microphone could not start. Check your browser and system input, then try again.");
     }
-  }, [stop]);
+  }, [isTrainerReferencePlaying, refreshInputs, stop]);
 
   const toggle = useCallback(() => {
     if (!mounted.current) return;
     if (phase.current !== "ready") stop();
-    else void start();
-  }, [start, stop]);
+    else void start(inputId);
+  }, [inputId, start, stop]);
 
-  return { ...state, steadyFrequencyHz, toggle };
+  const selectInput = useCallback((deviceId: string) => {
+    if (deviceId === inputId || phase.current === "requesting") return;
+    setInputId(deviceId);
+    if (phase.current === "listening") void start(deviceId);
+  }, [inputId, start]);
+
+  return { ...state, steadyFrequencyHz, toggle, inputId, inputs, selectInput };
 }
