@@ -77,7 +77,7 @@ import {
   type TonalGravityCandidate,
 } from "../lib/piano-model.ts";
 import { PITCH_CLASS_COLORS, getPitchClassColor, pitchClassColor } from "../lib/piano-pitch-color.ts";
-import { GRAND_STAFF_LINES, MIDDLE_C_MIDI, grandStaffPosition, pitchStaffLedgerSteps, pitchStaffStep } from "../lib/piano-pitch-staff.ts";
+import { GRAND_STAFF_LINES, MIDDLE_C_MIDI, continuousPitchStaffStep, grandStaffPosition, pitchStaffLedgerSteps, pitchStaffStep } from "../lib/piano-pitch-staff.ts";
 
 test("maps equal-tempered MIDI notes to physical frequency", () => {
   assert.equal(frequencyFromMidi(69), 440);
@@ -115,6 +115,19 @@ test("written pitch height preserves natural-step and octave spacing instead of 
   assert.equal(pitchStaffStep(61, "flats"), pitchStaffStep(62), "D flat shares the D staff position");
   assert.equal(pitchStaffStep(63), pitchStaffStep(62), "D sharp shares the D staff position");
   assert.equal(pitchStaffStep(63, "flats"), pitchStaffStep(64), "E flat shares the E staff position");
+});
+
+test("live pitch moves continuously through accidentals while landing on the written natural notes", () => {
+  for (let midi = 0; midi <= 127; midi += 1) {
+    if ([0, 2, 4, 5, 7, 9, 11].includes(midi % 12)) assert.equal(continuousPitchStaffStep(midi), pitchStaffStep(midi));
+    if (midi < 127) {
+      const halfway = continuousPitchStaffStep(midi + .5);
+      assert.ok(halfway < continuousPitchStaffStep(midi) && halfway > continuousPitchStaffStep(midi + 1));
+    }
+  }
+  assert.equal(continuousPitchStaffStep(61), -.5);
+  assert.equal(continuousPitchStaffStep(59.5), .5);
+  assert.ok(Math.abs(continuousPitchStaffStep(72.4) - continuousPitchStaffStep(60.4) + 7) < 1e-12);
 });
 
 test("ledger-range pitch coordinates remain unsquashed and invalid keys fail explicitly", () => {

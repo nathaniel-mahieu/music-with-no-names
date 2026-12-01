@@ -1,0 +1,48 @@
+.shell {
+  width: 100%;
+  min-width: 0;
+  margin: 18px 0 0;
+  color: #e5efed;
+}
+
+.heading,
+.caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.heading { margin-bottom: 9px; }
+.heading > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
+.heading i { width: 5px; height: 5px; border-radius: 50%; background: #536563; }
+.heading i[data-listening="true"] { background: #e5f5ee; box-shadow: 0 0 8px #dff7ec38; }
+.state { color: #90a29e; }
+
+.field {
+  position: relative;
+  width: 100%;
+  height: 260px;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #c3dbd518;
+  border-radius: 10px;
+  background: #0a1115;
+}
+
+.field > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.caption { margin-top: 8px; color: #7f9693; font-size: 10px; }
+
+@media (max-width: 460px) {
+  .field { height: 240px; }
+  .caption { gap: 5px 12px; }
+}
+
+@media (forced-colors: active) {
+  .field { border-color: CanvasText; }
+  .heading i { background: CanvasText; box-shadow: none; }
+  .state, .caption { color: CanvasText; }
+}

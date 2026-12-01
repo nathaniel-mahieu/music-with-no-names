@@ -379,10 +379,10 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone }: PianoAbsoluteP
       <ColorWheel selected={exploreNote} octave={exploreOctave} onPlay={(pitchClass) => hearExploreNote(pitchClass, exploreOctave)} />
     </div> : null}
 
-    {mode === "anchor" ? <div className={styles.stage}>
+    {mode === "anchor" ? <div className={`${styles.stage} ${styles.anchorStage}`}>
       <section className={styles.instructions}>
         <h4>Recall a note with your voice</h4>
-        <p>Choose a note from a recording you know well. Imagine the recording and hum that note in a comfortable octave before playing a reference.</p>
+        <p>Choose a familiar note and hum it in a comfortable octave. You can glide up and down to see your pitch move on the staff.</p>
         {targetSelect}
         <p className={styles.reveal}><PitchSwatch midi={anchor} />
           <span>{getPitchClassColor(anchor).name} · {getPitchClassColor(anchor).association}</span></p>

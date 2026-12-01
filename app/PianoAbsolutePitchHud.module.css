@@ -108,6 +108,8 @@
   padding: var(--pitch-gap);
 }
 
+.anchorStage { grid-template-columns: minmax(0, .52fr) minmax(0, 1.48fr); }
+
 .instructions,
 .round {
   display: grid;
@@ -115,6 +117,30 @@
   min-width: 0;
   justify-items: start;
 }
+
+.humCapture { align-content: start; width: 100%; }
+.humControls { display: flex; width: 100%; flex-wrap: wrap; align-items: end; gap: 8px 14px; }
+.humInput {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  color: var(--pitch-muted);
+  font-size: .78rem;
+}
+.humInput:has(select) { flex: 1 1 13rem; max-width: 26rem; }
+.humInput:has(meter) { flex: 0 1 8rem; min-height: 44px; align-content: center; }
+.humInput select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.humMeter { display: block; width: 100%; height: .6rem; accent-color: var(--pitch-accent); }
+.humReading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  color: var(--pitch-muted);
+  font-size: .8rem;
+  font-variant-numeric: tabular-nums;
+}
+.humReading strong { color: var(--pitch-ink); }
 
 .instructions h4 {
   font-size: 1.05rem;

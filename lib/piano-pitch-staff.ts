@@ -7,11 +7,24 @@ export const MIDDLE_C_MIDI = 60;
 
 const GRAND_STAFF_TOP_STEP = -10; // F5, the treble staff's top line.
 const GRAND_STAFF_BOTTOM_STEP = 10; // G2, the bass staff's bottom line.
+const SEMITONE_STEPS_FROM_C = [0, .5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7];
 
 /** Written staff steps below middle C; one line-to-space move is one step. */
 export function pitchStaffStep(midi: number, spelling: PitchStaffSpelling = "sharps") {
   const written = spellMidiPitch(midi, { clef: "treble", prefer: spelling });
   return -written.staffStep - 2;
+}
+
+/** Live pitch position between written natural notes, including fractional MIDI. */
+export function continuousPitchStaffStep(midi: number) {
+  if (!Number.isFinite(midi) || midi < 0 || midi > 127) throw new RangeError("Live pitch must be between MIDI 0 and 127.");
+  const semitonesFromC = midi - MIDDLE_C_MIDI;
+  const octave = Math.floor(semitonesFromC / 12);
+  const withinOctave = semitonesFromC - octave * 12;
+  const semitone = Math.floor(withinOctave);
+  const step = SEMITONE_STEPS_FROM_C[semitone];
+  const nextStep = SEMITONE_STEPS_FROM_C[semitone + 1];
+  return 0 - (octave * 7 + step + (withinOctave - semitone) * (nextStep - step));
 }
 
 /** Only real ledger lines: middle C, then every second step outside either staff. */
