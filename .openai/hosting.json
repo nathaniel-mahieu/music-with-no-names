@@ -1,4 +1,5 @@
 {
+  "_comment": "Sites hosting retired 2027-01-01. GitHub Pages is the only host (ADR 0005). vite.config.ts still reads d1 and r2.",
   "project_id": "appgprj_6a518563b47c8191ba24a4832873cd7a",
   "d1": null,
   "r2": null

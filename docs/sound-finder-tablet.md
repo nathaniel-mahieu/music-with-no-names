@@ -28,7 +28,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
 
 ## Startup and recovery
 
-1. Once the new build is published, use the full kiosk address, including the final slash.
+1. Open the GitHub Pages kiosk using the full address, including the final slash.
 
    `https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/`
 

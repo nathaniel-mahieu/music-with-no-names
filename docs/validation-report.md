@@ -1,5 +1,7 @@
 # Validation report
 
+The versioned entries below describe checks for individual features. The project dropped the v1.0 release goal and its [four remaining gates](../roadmap.md#q10--validation-and-accessibility) on 2027-01-01.
+
 ## Analytic fixtures
 
 The automated suite checks waveform samples, normalized waveform sums, rational common periods, harmonic spectra, coincident partials, log-frequency distance, periodicity evidence from a known sine realization, pulse tempo, nested phase, recurrence, prediction information, and response-terrain behavior against closed-form or constructed answers.
@@ -216,11 +218,11 @@ Source-level accessibility contracts require a named piano region, native on-scr
 
 Synthesized labs share a nominal 0.065 master gain, equal-power simultaneous mixing, RMS-matched harmonic waveforms, a 0.24 coherent-peak ceiling, and one safety-compressor configuration. Recording playback is attenuated against both a 0.045 RMS target and a 0.20 peak ceiling. Tests cover silent and invalid inputs, voice-count invariance, timbre power matching, and recording gain bounds. Rhythm remains a separately calibrated transient, and authored musical dynamics remain intentionally audible.
 
-## Open validation work
+## Possible further validation
 
 - Calibrate auditory filters and level-dependent loudness against suitable published conditions.
 - Validate mixed-tone descriptors against expert annotations without treating agreement as musical truth.
-- Run preregistered listening and comprehension studies with listener reports separated from predictions.
+- The [archived protocol](study-protocol.md) describes how to separate listener reports from predictions if studies resume.
 - Profile additional long-file formats and real audio devices beyond the generated performance budget.
 
 ## Performance budgets
