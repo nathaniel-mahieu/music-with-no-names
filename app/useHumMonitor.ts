@@ -24,6 +24,18 @@ const INITIAL_STATE: HumMonitorState = {
 };
 const SIGNAL_FLOOR = .00012;
 
+/** Named audio inputs, or null when the browser cannot list them. */
+async function listHumInputs(): Promise<HumInput[] | null> {
+  try {
+    const devices = await navigator.mediaDevices?.enumerateDevices?.();
+    if (!devices) return null;
+    return devices.filter(({ kind, deviceId }) => kind === "audioinput" && deviceId && deviceId !== "default" && deviceId !== "communications")
+      .map(({ deviceId, label }, index) => ({ deviceId, label: label || `Microphone ${index + 1}` }));
+  } catch {
+    return null; // The default input is available even when device names are hidden.
+  }
+}
+
 /** One opt-in microphone session that can remain mounted across lab changes. */
 export function useHumMonitor({ isTrainerReferencePlaying }: {
   isTrainerReferencePlaying: () => boolean;
@@ -42,14 +54,9 @@ export function useHumMonitor({ isTrainerReferencePlaying }: {
     if (mounted.current) setState({ ...INITIAL_STATE, notice, warning: Boolean(notice) });
   }, []);
 
-  const refreshInputs = useCallback(async () => {
-    try {
-      const devices = await navigator.mediaDevices?.enumerateDevices?.();
-      if (!mounted.current || !devices) return;
-      setInputs(devices.filter(({ kind, deviceId }) => kind === "audioinput" && deviceId && deviceId !== "default" && deviceId !== "communications")
-        .map(({ deviceId, label }, index) => ({ deviceId, label: label || `Microphone ${index + 1}` })));
-    } catch { /* The default input is available even when device names are hidden. */ }
-  }, []);
+  const refreshInputs = useCallback(() => listHumInputs().then((devices) => {
+    if (mounted.current && devices) setInputs(devices);
+  }), []);
 
   useEffect(() => {
     mounted.current = true;

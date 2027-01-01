@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { getPitchClassColor, PITCH_CLASS_COLORS } from "@/lib/piano-pitch-color";
 import { GRAND_STAFF_LINES, pitchStaffLedgerSteps, pitchStaffStep } from "@/lib/piano-pitch-staff";
 import { DEFAULT_PITCH_VISUAL_SETTINGS, PITCH_VISUAL_SETTINGS_STORAGE_KEY, normalizePitchVisualSettings, parsePitchVisualSettings, serializePitchVisualSettings, type PitchVisualSettings } from "@/lib/piano-pitch-visual-settings";
@@ -30,6 +30,29 @@ type PitchVisualContextValue = {
 };
 const PitchVisualContext = createContext<PitchVisualContextValue | null>(null);
 
+// Saved visual settings, read from storage once on the client and then kept in
+// memory so changes still apply when storage is blocked. The server and the
+// hydrating render use the defaults.
+let storedSettings: PitchVisualSettings | null = null;
+const settingsListeners = new Set<() => void>();
+
+function getStoredSettings() {
+  if (!storedSettings) {
+    try { storedSettings = parsePitchVisualSettings(window.localStorage.getItem(PITCH_VISUAL_SETTINGS_STORAGE_KEY)); }
+    catch { storedSettings = DEFAULT_PITCH_VISUAL_SETTINGS; /* The initial defaults remain usable without storage. */ }
+  }
+  return storedSettings;
+}
+
+function getServerSettings() {
+  return DEFAULT_PITCH_VISUAL_SETTINGS;
+}
+
+function publishSettings(settings: PitchVisualSettings) {
+  storedSettings = settings;
+  settingsListeners.forEach((listener) => listener());
+}
+
 export function usePitchVisuals() {
   const value = useContext(PitchVisualContext);
   if (!value) throw new Error("Pitch visuals require PitchVisualProvider");
@@ -46,9 +69,8 @@ function StaffLines() {
 
 /** One shared staff for key flashes and opt-in voice, outside the HUD stacking contexts. */
 export function PitchVisualProvider({ children }: { children: ReactNode }) {
-  const [settings, setSettingsState] = useState<PitchVisualSettings>(DEFAULT_PITCH_VISUAL_SETTINGS);
   const [humListening, setHumListening] = useState(false);
-  const settingsRef = useRef(settings);
+  const settingsRef = useRef<PitchVisualSettings>(DEFAULT_PITCH_VISUAL_SETTINGS);
   const foregroundStaffRef = useRef<HTMLDivElement>(null);
   const glowRef = useRef<HTMLDivElement>(null);
   const edgeGlowRef = useRef<HTMLDivElement>(null);
@@ -77,31 +99,38 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     for (const label of Array.from(nameRef.current?.children ?? [])) (label as HTMLElement).hidden = true;
   }, []);
 
-  const setSettings = useCallback((next: PitchVisualSettings) => {
-    const normalized = normalizePitchVisualSettings(next);
-    clearFlashes();
-    settingsRef.current = normalized;
-    setSettingsState(normalized);
-    try { window.localStorage.setItem(PITCH_VISUAL_SETTINGS_STORAGE_KEY, serializePitchVisualSettings(normalized)); }
-    catch { /* Preferences still work in memory when local storage is blocked. */ }
-  }, [clearFlashes]);
-
-  useEffect(() => {
-    try {
-      const saved = parsePitchVisualSettings(window.localStorage.getItem(PITCH_VISUAL_SETTINGS_STORAGE_KEY));
-      settingsRef.current = saved;
-      setSettingsState(saved);
-    } catch { /* The initial defaults remain usable without storage. */ }
+  const subscribeSettings = useCallback((onChange: () => void) => {
     const sync = (event: StorageEvent) => {
       if (event.key !== PITCH_VISUAL_SETTINGS_STORAGE_KEY && event.key !== null) return;
       clearFlashes();
       const saved = parsePitchVisualSettings(event.newValue);
       settingsRef.current = saved;
-      setSettingsState(saved);
+      publishSettings(saved);
     };
+    settingsListeners.add(onChange);
     window.addEventListener("storage", sync);
     return () => {
+      settingsListeners.delete(onChange);
       window.removeEventListener("storage", sync);
+    };
+  }, [clearFlashes]);
+  const settings = useSyncExternalStore(subscribeSettings, getStoredSettings, getServerSettings);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  const setSettings = useCallback((next: PitchVisualSettings) => {
+    const normalized = normalizePitchVisualSettings(next);
+    clearFlashes();
+    settingsRef.current = normalized;
+    publishSettings(normalized);
+    try { window.localStorage.setItem(PITCH_VISUAL_SETTINGS_STORAGE_KEY, serializePitchVisualSettings(normalized)); }
+    catch { /* Preferences still work in memory when local storage is blocked. */ }
+  }, [clearFlashes]);
+
+  useEffect(() => {
+    return () => {
       clearFlashes();
       midiCleanupRef.current?.();
       midiCleanupRef.current = null;
