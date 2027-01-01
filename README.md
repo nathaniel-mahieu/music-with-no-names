@@ -1,8 +1,10 @@
 # Music With No Names
 
-An audible, visual exploration of music through frequency ratios, spectra, time, perception, and expectation—without treating note names or piano geometry as the fundamental objects.
+Music With No Names is an exploratory music lab. The priority is piano practice with a MIDI keyboard. The trainer uses note names and staff notation, while the original listening labs still let you explore ratios, spectra, rhythm and perception by ear.
 
-Public site: [nathaniel-mahieu.github.io/music-with-no-names](https://nathaniel-mahieu.github.io/music-with-no-names/)
+[Open the lab](https://nathaniel-mahieu.github.io/music-with-no-names/) on GitHub Pages or browse the [current project state](roadmap.md#current-project-state).
+
+## Practice at the piano
 
 Color & Texture: [open the authored progression HUD](https://nathaniel-mahieu.github.io/music-with-no-names/?lab=color-texture). Choose a key and a melodic or harmonic construction, then hear its notes follow vivid pitch colors, octave lightness, and contextual texture cues.
 
@@ -44,7 +46,11 @@ Anchor Drill: [open the spaced pitch-memory prompts](https://nathaniel-mahieu.gi
 
 Immersion: [open the Resonance Sky](https://nathaniel-mahieu.github.io/music-with-no-names/?lab=piano&pianoLens=immersion). Immersion v2 is one window: the sky, with four graphic cues in its corners for the latest interval and its listening words, the sounding field, the onset strip, and the scale strip. The route menu and the Do and frame resets sit in the window's top row. **Reference** opens a side panel with six topics (Interval, Harmony, Rhythm, Scale, Evidence, Legend) that hold the detailed readings, the metronome, fingering, provenance, and the visual key; nothing in it is needed to play.
 
-The current milestone is **Sound Finder · Ear Hints + Future Echoes v2.34**. It provides:
+**Hum tracking** follows your voice on the staff across labs. Turn on **Hum**, allow microphone access, then choose an input under **Visuals → Hum microphone**. The pitch estimate comes directly from that microphone. Audio stays in the tab.
+
+## Feature history
+
+**Sound Finder · Ear Hints + Future Echoes v2.34** provides the following tools.
 
 - Immediate silent probing without a required reference listen. Stop cancels playback and opens a fresh probe boundary immediately; held keys and attacks from playback never receive retroactive credit. Reference playback is optional and suspends probe evaluation only while it is playing.
 
@@ -440,7 +446,13 @@ The prior **Sight Shapes Notation Repair v2.14** remains available and provides:
 - Blind calibration prompts for identifying the changed physical factor by ear.
 - Independent local-comfort and whole-arc-satisfaction reports that expose moment/form dissociation.
 
+## Project status
+
+The project dropped the v1.0 release goal and its [four remaining gates](roadmap.md#q10--validation-and-accessibility) on 2027-01-01. [GitHub Pages is the only host](docs/architecture/0005-github-pages.md).
+
 ## Run locally
+
+Use Node.js 22.13 or later and pnpm. The React app uses Next-compatible routing through [vinext](docs/architecture/0001-stack-and-rendering.md).
 
 ```bash
 pnpm install
@@ -449,11 +461,11 @@ pnpm dev
 
 ## Verify
 
+`pnpm verify` builds the app with vinext and runs the configured tests, including rendered HTML checks, with `node --test`. Use `pnpm build:pages` to prepare the static site locally.
+
 ```bash
 pnpm verify
 ```
-
-The broader development plan is in [roadmap.md](./roadmap.md).
 
 Scientific transparency is documented in [model cards](./docs/model-cards.md), [data provenance](./docs/data-provenance.md), the [validation report](./docs/validation-report.md), the [accessibility matrix](./docs/accessibility-matrix.md), the [study protocol](./docs/study-protocol.md), the [proposed cohort architecture](./docs/cohort-backend-proposal.md), and the [research ledger](./docs/research-ledger.md).
 
