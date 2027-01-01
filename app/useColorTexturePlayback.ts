@@ -243,10 +243,47 @@ function scheduleFrame(session: PlaybackSession, frameIndex: number, cycle: numb
   });
 }
 
+/** Plays every queued audition on a running bus and arms its idle/suspend teardown. */
+function playPendingAuditions(owner: AuditionBus, requestedAtMs: number, isCurrent: () => boolean, close: () => void) {
+  owner.starting = false;
+  owner.onEmpty = () => {
+    if (isCurrent() && !owner.starting && owner.pending.length === 0) close();
+  };
+  owner.context.onstatechange = () => {
+    if (isCurrent() && owner.context.state !== "running") close();
+  };
+  const pending = owner.pending.splice(0);
+  const earliestRequest = pending[0]?.requestedAtMs ?? requestedAtMs;
+  const voiceMixGain = equalPowerMixGains(Array.from({ length: MAX_AUDITION_VOICES }, () => 1))[0];
+  pending.forEach((request) => {
+    const now = owner.context.currentTime;
+    const live = [...owner.voices].filter((voice) => !voice.cancelled);
+    if (live.length >= MAX_AUDITION_VOICES) {
+      const oldest = live.reduce((first, voice) => voice.startsAt < first.startsAt ? voice : first);
+      oldest.envelope.gain.cancelScheduledValues(now);
+      oldest.envelope.gain.setTargetAtTime(0, now, .0025);
+      // The stolen note is silent before the replacement's short lead-in.
+      cancelVoice(oldest, now + .010);
+    }
+    const when = now + AUDITION_LEAD_SECONDS + Math.max(0, request.requestedAtMs - earliestRequest) / 1000;
+    synthesizeVoice(owner, request.midi, "melody", 0, when, AUDITION_SECONDS, voiceMixGain);
+  });
+}
+
+/** Flushes now if the bus is running; otherwise resumes it once and flushes after. */
+function resumeAuditionBus(owner: AuditionBus, flush: () => void, onFailure: () => void) {
+  if (owner.starting) return;
+  if (owner.context.state === "running") {
+    flush();
+    return;
+  }
+  owner.starting = true;
+  void owner.context.resume().then(flush).catch(onFailure);
+}
+
 /** An explicit-play transport for authored passages; no live input is read. */
 export function useColorTexturePlayback(sequence: DemoSequence, tempo: number, loop: boolean) {
   const configRef = useRef({ sequence, tempo, loop });
-  configRef.current = { sequence, tempo, loop };
   const sessionRef = useRef<PlaybackSession | null>(null);
   const auditionRef = useRef<AuditionBus | null>(null);
   const auditionGenerationRef = useRef(0);
@@ -255,6 +292,11 @@ export function useColorTexturePlayback(sequence: DemoSequence, tempo: number, l
   const mountedRef = useRef(false);
   const [state, setState] = useState<TransportState>({ isPlaying: false, isStarting: false, beat: 0, frameIndex: 0, error: "" });
   const [auditionError, setAuditionError] = useState("");
+
+  // Event handlers read the latest props; keep the ref current after each commit.
+  useEffect(() => {
+    configRef.current = { sequence, tempo, loop };
+  }, [sequence, tempo, loop]);
 
   const closeAuditions = useCallback(() => {
     auditionGenerationRef.current += 1;
@@ -300,37 +342,9 @@ export function useColorTexturePlayback(sequence: DemoSequence, tempo: number, l
         closeAuditions();
         return;
       }
-      owner.starting = false;
-      owner.onEmpty = () => {
-        if (auditionRef.current === owner && !owner.starting && owner.pending.length === 0) closeAuditions();
-      };
-      owner.context.onstatechange = () => {
-        if (auditionRef.current === owner && owner.context.state !== "running") closeAuditions();
-      };
-      const pending = owner.pending.splice(0);
-      const earliestRequest = pending[0]?.requestedAtMs ?? requestedAtMs;
-      const voiceMixGain = equalPowerMixGains(Array.from({ length: MAX_AUDITION_VOICES }, () => 1))[0];
-      pending.forEach((request) => {
-        const now = owner.context.currentTime;
-        const live = [...owner.voices].filter((voice) => !voice.cancelled);
-        if (live.length >= MAX_AUDITION_VOICES) {
-          const oldest = live.reduce((first, voice) => voice.startsAt < first.startsAt ? voice : first);
-          oldest.envelope.gain.cancelScheduledValues(now);
-          oldest.envelope.gain.setTargetAtTime(0, now, .0025);
-          // The stolen note is silent before the replacement's short lead-in.
-          cancelVoice(oldest, now + .010);
-        }
-        const when = now + AUDITION_LEAD_SECONDS + Math.max(0, request.requestedAtMs - earliestRequest) / 1000;
-        synthesizeVoice(owner, request.midi, "melody", 0, when, AUDITION_SECONDS, voiceMixGain);
-      });
+      playPendingAuditions(owner, requestedAtMs, () => auditionRef.current === owner, closeAuditions);
     };
-    if (owner.starting) return;
-    if (owner.context.state === "running") {
-      flush();
-      return;
-    }
-    owner.starting = true;
-    void owner.context.resume().then(flush).catch(() => {
+    resumeAuditionBus(owner, flush, () => {
       if (auditionRef.current !== owner || auditionGenerationRef.current !== generation) return;
       closeAuditions();
       if (mountedRef.current) setAuditionError("Preview sound could not start. Tap a note to try again.");
