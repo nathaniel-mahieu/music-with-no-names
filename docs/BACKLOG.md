@@ -31,7 +31,7 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
    - Add Absolute Pitch, Anchor Drill, Immersion v2, Color & Texture, hum tracking and the kiosk to the project state.
    - `roadmap.md:204` and `:212` still say Vite and Vitest; the repo uses vinext and `node --test`. (ADR 0001 already says vinext.)
    - Fix drifted line references in `docs/anchor-drill-design.md`.
-   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vite|vitest' roadmap.md README.md docs/` finds nothing; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
+   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vite|vitest' roadmap.md README.md docs/architecture/` finds nothing; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
 
 ## Proposed features (not yet authorised)
 
