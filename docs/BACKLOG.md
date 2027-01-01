@@ -7,7 +7,7 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 1. **Kiosk hardware test on the real tablet.** — Board
    Follow `docs/sound-finder-tablet.md` steps 2–5 on the Galaxy Tab A11+ with the hub, charger and piano: boot launch, charging with MIDI attached, MIDI unplug and reconnect, offline Refresh, visual demo.
    *Done when:* each of the eight kiosk criteria in `docs/BRIEF.md` is marked pass or fail, and every failure is filed as an Eng issue.
-2. **Make `pnpm lint` pass.** — Eng
+2. ~~**Make `pnpm lint` pass.**~~ — Eng — **Done 2027-01-01** in PR #4 (`573140f`). Item 4 now depends only on CI setup.
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
    *Done when:* `pnpm lint` exits 0 with no rules disabled, and `pnpm verify` still passes.
 3. ~~**Find tests by filename.**~~ — Eng — **Done 2027-01-01** in PR #2 (`6f0369a`). This unblocks item 4.
@@ -19,7 +19,7 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
    *Done when:* `pnpm test` reports 627 tests (each case once), `pnpm verify` reports 629 including render, and nothing fails.
 4. **Add a CI check on pull requests.** — Eng
    A workflow that runs `pnpm lint` and `pnpm verify` on `pull_request` and before the Pages deploy.
-   *Done when:* a PR shows the check, and a deliberately failing test fails it. Depends on 2 (3 is done).
+   *Done when:* a PR shows the check, and a deliberately failing test fails it. Items 2 and 3 are done.
 
 ## Next
 
