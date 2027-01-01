@@ -30,3 +30,4 @@ _One line per decision, oldest first. Entries before 2026-12-30 are reconstructe
 - 2027-01-01 — GitHub Pages is the only host. Sites hosting is retired. [board, STU-5 Q4; implemented in ADR 0005, PR #3, cbe4650. The build still reads retired Sites metadata outside the published files.]
 - 2027-01-01 — The cohort comparison backend (G9.8) stays parked. [board, STU-5 Q5]
 - 2027-01-01 — Find tests by filename with Node instead of a hand-kept list. `verify` reuses the same test command and runs the rendered-HTML tests after building. The old test-to-test imports stay for now, so some cases run twice (backlog 3a). [STU-30, PR #2, 6f0369a]
+- 2027-01-01 — Fix the React-hooks lint errors by restructuring code, not by disabling rules: saved visual settings read through `useSyncExternalStore`, refs synced in effects, audition-bus mutations moved to module-level helpers. [STU-29, PR #4, 573140f]
