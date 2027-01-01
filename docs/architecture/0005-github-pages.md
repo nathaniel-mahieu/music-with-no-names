@@ -20,4 +20,4 @@ The app runs in the browser and keeps practice data on the device. One static ex
 
 ## Notes
 
-- 2027-01-01 (STU-186): the default branch is now `main`, and pushes to `main` trigger publication. `codex/ratio-lab-v0-1` no longer triggers the Pages workflow.
+- 2027-01-01 (STU-186): the default branch is now `main`, and pushes to `main` trigger publication. GitHub reads the workflow from the pushed branch, and `codex/ratio-lab-v0-1` still has the old trigger, so a push there would still publish until that branch is deleted. Do not push to it.
