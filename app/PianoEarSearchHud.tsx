@@ -3,14 +3,21 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type CSSProperties,
+  type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import styles from "./PianoEarSearchHud.module.css";
+import focus from "./sound-finder/SoundFinder.module.css";
+import { SoundFinderKeys, SoundFinderOptions } from "./sound-finder/SoundFinderControls";
+import { SoundFinderStaff } from "./SoundFinderStaff";
+import { usePitchVisuals } from "./PitchVisuals";
+import { orbitStudyDemoProbes } from "@/lib/piano-ear-search-demo";
 import {
   ORBIT_STUDY_MUSICXML,
   importMusicXmlFile,
@@ -54,21 +61,20 @@ import { rearmEarSearchTracker } from "@/lib/piano-ear-search-session";
 import { freshEarSearchAttacks, receivedEarSearchAttacks } from "@/lib/piano-ear-search-input";
 import { DEFAULT_EAR_SEARCH_CHORD_WINDOW, EAR_SEARCH_CHORD_WINDOWS, EAR_SEARCH_GATHER_STORAGE_KEY, parseEarSearchChordWindow, type EarSearchChordWindow } from "@/lib/piano-ear-search-preferences";
 
-type EarSearchHudEvent = {
-  id: number;
-  note: number;
-  velocity: number;
-  onsetMs: number;
-  receivedAtMs?: number;
-  keyReleaseMs?: number | null;
-  releaseMs: number | null;
-};
+export type EarSearchHudEvent = import("@/lib/piano-ear-search-input").EarSearchCapturedAttack;
 
 type PianoEarSearchHudProps = {
   events: EarSearchHudEvent[];
   activeNotes: number[];
   /** Caller compatibility: untimed gathering has its own more forgiving setting. */
-  chordWindowMs: number;
+  chordWindowMs?: number;
+  kiosk?: boolean;
+  inactive?: boolean;
+  standalone?: {
+    input: ReactNode;
+    onKey: (note: number) => void;
+    connected: boolean;
+  };
   showConventions: boolean;
   frozen: boolean;
   onResumeCapture: () => void;
@@ -84,6 +90,8 @@ const MAX_EAR_SEARCH_REFERENCE_VOICES = 256;
 const PLAYBACK_PROGRESS_FRAME_MS = 50;
 const ATTACK_HINT_DURATION_SECONDS = .72;
 const FUTURE_ECHO_MS = 850;
+const DEMO_NOTICE = "Silent demo · simulated keys only";
+const DEMO_FEEDBACK_MS = 1650;
 
 function cx(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -172,6 +180,7 @@ function directionCopy(feedback: EarSearchProbeFeedback | null) {
 }
 
 function intervalCopy(feedback: EarSearchProbeFeedback | null) {
+  if (feedback?.status === "caught" && feedback.intervalDirection === "unavailable") return { title: "Anchor caught", body: "This is the starting point for comparing intervals." };
   if (!feedback || feedback.intervalDirection === "unavailable") return { title: "Find the anchor first", body: "Interval feedback begins after one landing is caught." };
   if (feedback.intervalDirection === "opposite") return { title: "Reverse the motion", body: "The new probe moved against the heard contour." };
   if (feedback.intervalDirection === "repeat-mismatch") return { title: "Repeat versus move differs", body: "Listen for whether the sound stayed or traveled." };
@@ -213,6 +222,7 @@ function directionGlyph(feedback: EarSearchProbeFeedback | null) {
 }
 
 function intervalGlyph(feedback: EarSearchProbeFeedback | null) {
+  if (feedback?.status === "caught") return "✓";
   if (!feedback || feedback.intervalDirection === "unavailable") return "⌁";
   if (feedback.intervalDirection === "opposite" || feedback.intervalDirection === "repeat-mismatch") return "↶";
   return feedback.intervalWidth === "narrower" ? "⟷" : feedback.intervalWidth === "wider" ? "↔" : feedback.intervalWidth === "matched" ? "✓" : "⇆";
@@ -294,15 +304,36 @@ function RevealedMap({ notes, timelineLength, showConventions, showStaff = false
   </div>;
 }
 
-export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen, onResumeCapture, mode = "classic" }: PianoEarSearchHudProps) {
+// Keep practice mounted while the example has its own score, clock and tracker.
+export function PianoEarSearchHud(props: PianoEarSearchHudProps) {
+  const [demoOpen, setDemoOpen] = useState(false);
+  if (props.inactive && demoOpen) setDemoOpen(false);
+  return <>
+    <EarSearchSession {...props} view={props.inactive ? "away" : demoOpen ? "suspended" : "practice"} frozen={props.frozen || demoOpen || Boolean(props.inactive)} onToggleDemo={() => setDemoOpen(true)} />
+    {demoOpen && !props.inactive && <EarSearchSession {...props} view="demo" frozen={false} activeNotes={[]} events={[]} onToggleDemo={() => setDemoOpen(false)} />}
+  </>;
+}
+
+type EarSearchSessionProps = PianoEarSearchHudProps & {
+  view: "practice" | "suspended" | "demo" | "away";
+  onToggleDemo: () => void;
+};
+
+function EarSearchSession({ events: liveEvents, activeNotes, showConventions, frozen, onResumeCapture, mode = "classic", view, onToggleDemo, standalone, kiosk = false }: EarSearchSessionProps) {
   const twoHand = mode === "two-hand";
-  const [imported, setImported] = useState<ImportedMusicXmlScore | null>(null);
-  const [score, setScore] = useState<SheetMusicScore | null>(null);
+  const isDemo = view === "demo";
+  const isStandalone = Boolean(standalone);
+  const { flashNotes, clearFlashes } = usePitchVisuals();
+  const [demoEvents, setDemoEvents] = useState<EarSearchHudEvent[]>([]);
+  const events = isDemo ? demoEvents : liveEvents;
+  const demoButtonRef = useRef<HTMLButtonElement | null>(null);
+  const [imported, setImported] = useState<ImportedMusicXmlScore | null>(() => isDemo || isStandalone || kiosk ? parseMusicXml(ORBIT_STUDY_MUSICXML, "orbit-study.musicxml") : null);
+  const [score, setScore] = useState<SheetMusicScore | null>(() => imported ? normalizeImportedMusicXmlScore(imported) : null);
   const [fileState, setFileState] = useState<"empty" | "loading" | "ready" | "error">("empty");
-  const [fileNotice, setFileNotice] = useState("Use the score already loaded in Score Flow, choose MusicXML, or try the original demo.");
+  const [fileNotice, setFileNotice] = useState("Scores stay in this browser tab. Sound Finder also opens the last score used in Score Flow.");
   const [timeSpan, setTimeSpan] = useState<EarSearchTimeSpan>("one-bar");
   const [practiceHand, setPracticeHand] = useState<PracticeHand>("both");
-  const [voice, setVoice] = useState<EarSearchVoice>("full");
+  const [voice, setVoice] = useState<EarSearchVoice>(isStandalone && !isDemo ? "upper" : "full");
   const [chunkIndex, setChunkIndex] = useState(0);
   const [hintMode, setHintMode] = useState<HintMode>("compass");
   // Untimed ear search needs its own forgiving window, not the live HUD's
@@ -320,7 +351,7 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
   const [auditioningAttackId, setAuditioningAttackId] = useState<string | null>(null);
   const [futureEchoes, setFutureEchoes] = useState<EarSearchFutureEcho[]>([]);
   const [futureEchoAnnouncement, setFutureEchoAnnouncement] = useState("");
-  const [audioNotice, setAudioNotice] = useState("Reference frames and attack hints play only after explicit controls. MIDI input remains silent.");
+  const [audioNotice, setAudioNotice] = useState(isDemo ? DEMO_NOTICE : kiosk ? "Play on your piano, tap Hear hidden phrase to listen, or try the visual demo." : "Reference frames and attack hints play only after explicit controls. MIDI input remains silent.");
   const gathersTexture = voice === "full" || voice === "staff-anchors";
   const eventsRef = useRef(events);
   const importTokenRef = useRef(0);
@@ -337,15 +368,27 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
   const memoryListRef = useRef<HTMLOListElement | null>(null);
 
   useEffect(() => { eventsRef.current = events; }, [events]);
-  useEffect(() => {
-    try { setClusterWindow(parseEarSearchChordWindow(window.sessionStorage.getItem(EAR_SEARCH_GATHER_STORAGE_KEY))); }
-    catch { /* The forgiving default also works when browser storage is blocked. */ }
-  }, []);
   const captureProbeBoundary = useCallback(() => {
     probeBoundaryRef.current = { eventId: newestEventId(eventsRef.current), atMs: performance.now() };
   }, []);
 
-  const disposeAudio = useCallback((clearAudition = true) => {
+  const previousView = useRef(view);
+  useLayoutEffect(() => {
+    if (view === "demo") {
+      demoButtonRef.current?.focus({ preventScroll: true });
+      if (kiosk) window.scrollTo({ top: 0, behavior: "instant" });
+      else demoButtonRef.current?.closest("header")?.scrollIntoView({ block: "start", behavior: "instant" });
+      return clearFlashes;
+    }
+    if (view === "practice" && previousView.current !== "practice") {
+      // Ignore notes from other tools or the demo, including late batches.
+      captureProbeBoundary();
+      if (previousView.current === "suspended") demoButtonRef.current?.focus({ preventScroll: kiosk });
+    }
+    previousView.current = view;
+  }, [captureProbeBoundary, clearFlashes, kiosk, view]);
+
+  const releaseAudio = useCallback(() => {
     audioTokenRef.current += 1;
     if (audioTimerRef.current != null) window.clearTimeout(audioTimerRef.current);
     if (audioFrameRef.current != null) window.cancelAnimationFrame(audioFrameRef.current);
@@ -354,8 +397,12 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
     closeAudio(audioContextRef.current, audioMasterRef.current);
     audioContextRef.current = null;
     audioMasterRef.current = null;
-    if (clearAudition) setAuditioningAttackId(null);
   }, []);
+
+  const disposeAudio = useCallback(() => {
+    releaseAudio();
+    setAuditioningAttackId(null);
+  }, [releaseAudio]);
 
   const clearFutureEchoes = useCallback((forgetProbe = true) => {
     if (futureEchoTimerRef.current != null) window.clearTimeout(futureEchoTimerRef.current);
@@ -373,11 +420,25 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
     setAudioNotice(notice);
   }, [disposeAudio]);
 
+  // Keep the score and tracker mounted between kiosk tools. Cancel any
+  // audio before the next tool paints, including a pending audio resume.
+  useLayoutEffect(() => {
+    if (view === "away") releaseAudio();
+  }, [releaseAudio, view]);
+  if (view === "away" && revealed) setRevealed(false);
+  if (view === "away" && (phase === "playing" || auditioningAttackId)) {
+    if (phase === "playing") setPhase("searching");
+    setAuditioningAttackId(null);
+    setPlaybackProgress(0);
+    setPlaybackSoundingLanding(null);
+    setAudioNotice("Continue from your last find, or listen again.");
+  }
+
   useEffect(() => () => {
     importTokenRef.current += 1;
-    disposeAudio(false);
+    releaseAudio();
     if (futureEchoTimerRef.current != null) window.clearTimeout(futureEchoTimerRef.current);
-  }, [disposeAudio]);
+  }, [releaseAudio]);
 
   const closeReveal = useCallback((restoreFocus = true) => {
     setRevealed(false);
@@ -442,8 +503,11 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
   }, [captureProbeBoundary, clearFutureEchoes, stopAudio]);
 
   useEffect(() => {
+    if (isDemo) return;
     const restoreToken = importTokenRef.current;
     const task = window.setTimeout(() => {
+      try { setClusterWindow(parseEarSearchChordWindow(window.sessionStorage.getItem(EAR_SEARCH_GATHER_STORAGE_KEY))); }
+      catch { /* The forgiving default also works when browser storage is blocked. */ }
       if (importTokenRef.current !== restoreToken) return;
       try {
         const saved = parseStoredScoreFlowSource(window.sessionStorage.getItem(SCORE_FLOW_STORAGE_KEY));
@@ -455,7 +519,7 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
       }
     }, 0);
     return () => window.clearTimeout(task);
-  }, [installScore]);
+  }, [installScore, isDemo]);
 
   const onFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -498,6 +562,28 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
   }, [chunk, practiceHand, score, targetLandings, tempoPercent, voice]);
   const tooDense = targetLandings.length > EAR_SEARCH_MAX_LANDINGS;
   const searchLandings = useMemo(() => tooDense ? [] : targetLandings, [targetLandings, tooDense]);
+  const demoProbes = useMemo(() => isDemo && searchLandings.length
+    ? orbitStudyDemoProbes(searchLandings) : [], [isDemo, searchLandings]);
+  const demoStep = tracker?.probeCount ?? 0;
+  const demoProbe = demoProbes[demoStep];
+
+  // Let the regular chord gatherer judge each attempt before scheduling the
+  // next one. Only these simulated key presses go to the page's visual layers.
+  useEffect(() => {
+    if (!demoProbe || phase !== "searching") return;
+    const task = window.setTimeout(() => {
+      const onsetMs = performance.now();
+      if (!isStandalone) flashNotes(demoProbe.notes);
+      setDemoEvents((previous) => {
+        const firstId = (previous.at(-1)?.id ?? 0) + 1;
+        return demoProbe.notes.map((note, index) => ({
+          id: firstId + index, note, onsetMs,
+        }));
+      });
+    }, demoStep === 0 ? 0 : DEMO_FEEDBACK_MS);
+    return () => window.clearTimeout(task);
+  }, [demoProbe, demoStep, flashNotes, isStandalone, phase]);
+
   const timelineLandings = useMemo(() => {
     if (!referencePlan) return [];
     const targetIndexById = new Map(searchLandings.map((landing, index) => [landing.id, index]));
@@ -534,16 +620,16 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
 
   useEffect(() => {
     if (!frozen) return;
-    // Drop unfinished pre-pause input and its live hints without erasing finds.
+    // Drop unfinished pre-pause input without erasing finds. The echo effect
+    // also observes frozen and clears its timer and announcements.
     // Do not recapture on Resume: the first fresh key must never be swallowed.
     captureProbeBoundary();
-    clearFutureEchoes();
     const boundaryId = probeBoundaryRef.current.eventId;
     setTracker((current) => current && searchLandings.length
       ? rearmEarSearchTracker(searchLandings, current, boundaryId)
       : current);
     setClusterClockMs(0);
-  }, [captureProbeBoundary, clearFutureEchoes, frozen, searchLandings]);
+  }, [captureProbeBoundary, frozen, searchLandings]);
 
   const beginProbeSearch = useCallback((notice: string, resetProgress = false) => {
     if (frozen) onResumeCapture();
@@ -844,12 +930,27 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
     const list = memoryListRef.current;
     const item = list?.children.item(memoryProgressIndex) as HTMLElement | null;
     if (!list || !item) return;
+    if (isStandalone) {
+      const right = item.offsetLeft + item.offsetWidth;
+      if (item.offsetLeft < list.scrollLeft) list.scrollLeft = item.offsetLeft;
+      else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth;
+      return;
+    }
     const itemTop = item.offsetTop;
     const itemBottom = itemTop + item.offsetHeight;
     if (itemTop < list.scrollTop) list.scrollTop = itemTop;
     else if (itemBottom > list.scrollTop + list.clientHeight) list.scrollTop = itemBottom - list.clientHeight;
-  }, [chunk?.id, memoryProgressIndex, timelineLandings.length]);
+  }, [chunk?.id, isStandalone, memoryProgressIndex, timelineLandings.length, view]);
 
+  // Keep the standalone keyboard mounted so octave, mute and visibility
+  // survive the demo. The suspended session never scores its incoming notes.
+  if (view === "away" || (view === "suspended" && !isStandalone)) return null;
+
+  const demoButton = <button ref={demoButtonRef} type="button" className={styles.demoButton} disabled={fileState === "loading" || phase === "playing"} onClick={() => {
+    disposeAudio();
+    if (auditioningAttackId) setAudioNotice("Your finds are kept. Continue probing when ready.");
+    onToggleDemo();
+  }}>{isStandalone ? "Demo" : "Show visual demo"}</button>;
   const scorePicker = <label htmlFor="ear-search-upload" className={styles.scoreUpload} title="Open MusicXML: .mxl, .musicxml, or .xml. Your current score stays loaded until the replacement is ready." data-loading={fileState === "loading"}>
     <span>{fileState === "loading" ? "Reading score…" : score ? "Change score" : "Choose score"}</span>
     <input id="ear-search-upload" aria-label={score ? "Change score" : "Choose score"} type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" onChange={onFileChange} disabled={fileState === "loading"} />
@@ -861,7 +962,7 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
     </header>
     <div className={styles.importPanel}>
       <div className={styles.importOrbit} aria-hidden="true"><i /><i /><i /><b /></div>
-      <div><strong>No local score is ready.</strong><p>Sound Finder reuses the MusicXML retained by Score Flow when available. You can also choose the score here; it remains in this browser tab.</p><div>{scorePicker}<button type="button" onClick={loadDemo}>Try original Orbit Study</button></div><small role={fileState === "error" ? "alert" : "status"}>{fileNotice}</small></div>
+      <div><strong>No keyboard? Watch Sound Finder in action.</strong><p>The silent demo uses Orbit Study to show how the compass responds to each guess. To practice, open the study or choose your own MusicXML score.</p><div>{demoButton}{!kiosk && <a className={styles.focusLink} href="./sound-finder/">Staff view</a>}{scorePicker}<button type="button" onClick={loadDemo}>Try original Orbit Study</button></div><small role={fileState === "error" ? "alert" : "status"}>{fileNotice}</small></div>
     </div>
   </section>;
 
@@ -880,7 +981,10 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
   const restDurationMs = referencePlan?.restSpans.reduce((sum, rest) => sum + rest.durationMs, 0) ?? 0;
   const frameHasSound = Boolean(referencePlan?.cues.some((cue) => cue.notes.length));
   const listeningOnly = tooDense || !targetLandings.length;
-  const inputReceipt = `Input #${Math.max(0, newestEventId(events))} · ${activeNotes.length} active · ${evaluation?.probeCount ?? 0} probes judged`;
+  const attempts = evaluation?.probeCount ?? 0;
+  const inputReceipt = isDemo ? `Demo · ${demoStep} of ${demoProbes.length} tries`
+    : kiosk ? `${activeNotes.length} active · ${attempts} ${attempts === 1 ? "try" : "tries"}`
+    : `Input #${Math.max(0, newestEventId(events))} · ${activeNotes.length} active · ${evaluation?.probeCount ?? 0} probes judged`;
   const pausedCue = { title: "Hints paused", body: "Resume capture to update this cue. Your found attacks are kept." };
   const gatheringCue = { title: "Gathering your keys", body: "Your note group is still open. Feedback follows when it closes." };
   const place = hintsPaused ? pausedCue : gathering ? gatheringCue : placeCopy(feedback);
@@ -897,7 +1001,8 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
       : feedback.intervalDirection === "opposite" || feedback.intervalDirection === "repeat-mismatch" || (feedback.intervalWidth !== "unavailable" && feedback.intervalWidth !== "matched") ? "interval"
         : feedback.pitchFamily === "same-family" ? "place" : "direction";
   const accepted = new Set(evaluation?.acceptedProbeIds ?? []);
-  const phaseTitle = hintsPaused ? "Capture paused · hints are not updating"
+  const phaseTitle = isDemo && !gathering ? evaluation?.complete ? "Phrase found" : "Watch the compass"
+    : hintsPaused ? "Capture paused · hints are not updating"
     : gathering ? `Gathering chord · ${gatheringKeys} played key${gatheringKeys === 1 ? "" : "s"}`
     : visiblePhase === "playing" ? frameHasSound ? "Listen · the whole frame is sounding" : "Listen · hold the written silence"
       : visiblePhase === "searching" ? "Your time · there is no clock"
@@ -911,7 +1016,9 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
   const handCueVerb = visiblePhase === "playing" ? playbackCue == null ? "Between sounds" : playbackCue.kind === "carry" ? "Held into frame" : "Sounding now"
     : visiblePhase === "complete" ? "Route complete"
       : canProbe ? "Next landing" : "Opening landing";
-  const centralInstruction = hintsPaused
+  const centralInstruction = isDemo
+    ? gathering ? "Watch the keys gather into one chord." : demoProbes[demoStep - 1]?.caption ?? "Follow the highlighted hint after each try."
+    : hintsPaused
     ? "Your keys can still glow, but pitch hints are paused. Resume capture to keep searching. Your found attacks are kept."
     : gathering ? `${gatherSummary} Repeating a key does not add another chord member.`
     : visiblePhase === "playing"
@@ -927,23 +1034,160 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
             : "This layer has no new attack to match. You can listen to its holds and rests, change the layer, or select another start."
           : "Play a fresh key attack to begin. Listening to the reference is optional; Stop always returns to probing.";
 
-  return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen}>
-    <header className={styles.commandDeck}>
-      <div className={styles.identity}><span>{twoHand ? "Sound Finder · two-staff path" : "Sound Finder · untimed score phrase"}</span><h3 id="ear-search-title" title={`${imported.title} · ${imported.fileName}`}>{imported.title}</h3><p title="Start numbers mark fixed half-bar positions. Changing the window length keeps the same starting point.">Start {chunk ? formatEarSearchFrameStart(chunk) : "—"} · {timeSpanLabel(timeSpan)} window{clippedAtScoreEnd ? " · ends at score end" : ""} · {twoHand ? "staff route visible · pitch locked" : "pitch locked · pending staff hidden"}</p>{scorePicker}</div>
-      <div className={cx(styles.controls, twoHand && styles.twoHandControls)}>
+  const searchControls = <div className={cx(styles.controls, twoHand && styles.twoHandControls)}>
         <label><span>Window length</span><select value={timeSpan} onChange={(event) => { prepareTargetChange("Same starting point. Probe the resized window now, or listen first."); setTimeSpan(event.target.value as EarSearchTimeSpan); }}><option value="half-bar">½ bar · short</option><option value="one-bar">1 bar · medium</option><option value="two-bars">2 bars · long</option></select></label>
         {twoHand ? <label><span>Target texture</span><select value={voice} onChange={(event) => { prepareTargetChange(); setVoice(event.target.value as EarSearchVoice); }}><option value="staff-anchors">One anchor per staff</option><option value="full">All written keys</option></select></label> : <>
-          <label><span>Target notes</span><select value={voice} onChange={(event) => { prepareTargetChange("Target notes changed at the same start. Only this reduction is required; probes are ready now."); setVoice(event.target.value as EarSearchVoice); }}><option value="upper">Top note each landing</option><option value="bass">Bottom note each landing</option><option value="full">Full texture</option></select></label>
+          <label><span>Target notes</span><select value={voice} onChange={(event) => { prepareTargetChange("Target notes changed at the same start. Only this reduction is required; probes are ready now."); setVoice(event.target.value as EarSearchVoice); }}><option value="upper">{isStandalone || kiosk ? "Top notes" : "Top note each landing"}</option><option value="bass">{isStandalone || kiosk ? "Bottom notes" : "Bottom note each landing"}</option><option value="full">Full texture</option></select></label>
           <label><span>Score staff</span><select value={practiceHand} onChange={(event) => { const next = event.target.value as PracticeHand; prepareTargetChange(`Same phrase timeline · ${next === "right" ? "upper" : next === "left" ? "lower" : "both"}-staff layer selected. Only this layer is required; probes are ready now.`); setPracticeHand(next); }}><option value="both">Both staffs</option><option value="right">Upper staff</option><option value="left">Lower staff</option></select></label>
         </>}
-        <label><span>Hints</span><select value={hintMode} onChange={(event) => setHintMode(event.target.value as HintMode)}><option value="compass">Beginner compass</option><option value="blind">Progress only</option></select></label>
+        <label><span>Hints</span><select value={hintMode} onChange={(event) => setHintMode(event.target.value as HintMode)}><option value="compass">{isStandalone || kiosk ? "Compass" : "Beginner compass"}</option><option value="blind">Progress only</option></select></label>
+      </div>;
+  const soundControls = <>
+        <label><span>{isStandalone || kiosk ? "Volume" : "Frame + hint level"} · {referenceVolume}%</span><input type="range" min={0} max={100} value={referenceVolume} aria-label="Sound Finder frame and hint level" aria-valuetext={`${referenceVolume} percent`} onChange={(event) => { const value = Number(event.target.value); setReferenceVolume(value); const context = audioContextRef.current; const master = audioMasterRef.current; if (context && master && context.state !== "closed") master.gain.setTargetAtTime(referenceGain(value), context.currentTime, .025); }} /></label>
+        <label><span>Tempo · {tempoPercent}%</span><input type="range" min={45} max={100} step={1} value={tempoPercent} aria-label="Hidden phrase tempo" aria-valuetext={`${tempoPercent} percent of score tempo`} onChange={(event) => { prepareTargetChange(); setTempoPercent(Number(event.target.value)); }} /></label>
+        {gathersTexture ? <label title="Time from the first played key, separate from live HUD grouping. Saved for this tab; rhythm is not graded."><span>Chord gather</span><select value={clusterWindow} onChange={(event) => changeGatherWindow(parseEarSearchChordWindow(event.target.value))}>{EAR_SEARCH_CHORD_WINDOWS.map((windowMs) => <option key={windowMs} value={windowMs}>{windowMs === 300 ? "Close" : windowMs === 600 ? "Forgiving" : "Slow build"} · {windowMs} ms</option>)}</select></label> : null}
+  </>;
+  const exactMap = <>
+      {revealed ? <section className={styles.revealDrawer} role="dialog" aria-modal="true" aria-labelledby="ear-search-reveal-title" onKeyDown={handleRevealKeyDown}><header><div><span>Chosen disclosure · after listening</span><h4 id="ear-search-reveal-title">Connect the remembered sound to exact semitone places.</h4></div><button ref={revealCloseRef} type="button" onClick={() => closeReveal()}>Close exact map</button></header><RevealedMap notes={searchLandings.map((landing) => ({ ...landing, timelineIndex: (timelineLandings.find((item) => item.id === landing.id)?.timelineIndex ?? 0) + 1 }))} timelineLength={timelineTotal} showConventions={showConventions} showStaff /></section> : null}
+  </>;
+  const announcements = <>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{hintsPaused ? `Capture paused. Resume hints to update feedback. ${matched} of ${total} landings remain secure.` : gathering ? gatherSummary : listeningOnly && visiblePhase === "complete" ? tooDense ? `Full frame heard. ${targetLandings.length} attacks exceed the ${EAR_SEARCH_MAX_LANDINGS}-attack search limit; choose a shorter frame.` : "Full frame heard. This selected staff has no new attack to search." : feedbackAnnouncement(feedback, matched, total, Boolean(evaluation?.complete), visiblePhase, hintMode, evaluation?.probeCount ?? 0, primaryCue)}{twoHand && !hintsPaused && visiblePhase !== "complete" ? ` ${handCueVerb}: ${staffLabel(currentStaff)}. Pitch remains hidden.` : ""}</p>
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{canProbe && hintMode !== "blind" ? futureEchoAnnouncement : ""}</p>
+  </>;
+  const frameStepper = <div className={styles.chunkStepper}><button type="button" disabled={safeChunkIndex <= 0} onClick={() => { prepareTargetChange(); setChunkIndex(Math.max(0, safeChunkIndex - 1)); }} aria-label="Previous frame start">←</button><select aria-label="Frame start" title="Fixed half-bar starts; window length does not change these numbers" value={safeChunkIndex} onChange={(event) => { prepareTargetChange(); setChunkIndex(Number(event.target.value)); }}>{chunks.map((candidate, index) => <option key={candidate.ordinal} value={index}>{isStandalone || kiosk
+    ? <>Bar {candidate.measureNumbers[0] ?? candidate.sourceStartMeasureIndex + 1}{candidate.startHalf === 0 ? " · 1st" : " · 2nd"}</>
+    : <>Start {formatEarSearchFrameStart(candidate)}</>}</option>)}</select><button type="button" disabled={safeChunkIndex >= chunks.length - 1} onClick={() => { prepareTargetChange(); setChunkIndex(Math.min(chunks.length - 1, safeChunkIndex + 1)); }} aria-label="Next frame start">→</button></div>;
+
+  const demoControls = <>
+      {evaluation?.complete ? <button type="button" className={styles.listenButton} onClick={() => {
+        disposeAudio();
+        demoButtonRef.current?.focus();
+        beginProbeSearch(DEMO_NOTICE, true);
+      }}>Replay demo</button> : null}
+      <button ref={demoButtonRef} type="button" className={styles.stopButton} onClick={onToggleDemo}>{evaluation?.complete ? "Exit demo" : "Stop demo"}</button>
+  </>;
+
+  if (standalone) {
+    const playing = visiblePhase === "playing";
+    const lastProbe = clusters.at(-1);
+    // The staff only sees the player's attempt. Never send it a reference cue,
+    // even while a single hidden sound is being played as a hint.
+    const latestKey = events.at(-1);
+    const exploring = evaluation?.complete && latestKey && latestKey.id !== lastProbe?.id;
+    const played = playing ? [] : gathering ? tracker!.pendingAttacks.map((attack) => attack.note)
+      : exploring ? (activeNotes.length ? activeNotes : [latestKey.note])
+      : feedback && lastProbe ? lastProbe.notes : activeNotes;
+    const cue = hintsPaused ? pausedCue
+      : playing ? { title: "Listen to the phrase", body: "Play it back when the sound ends." }
+      : listeningOnly ? { title: tooDense ? "Choose a shorter window" : "No new notes here", body: "Listen or move to another part of the score." }
+      : gathering ? { title: "Gathering keys…", body: "Play the rest of the chord." }
+      : evaluation?.complete ? { title: "Phrase found", body: "Play it again or move to the next phrase." }
+      : !feedback ? { title: matched ? "Find the next sound" : "Find the first sound", body: "Listen, then try it on the keys. Take your time." }
+      : feedback.status === "caught" ? { title: "✓ Match", body: "Now find the next sound." }
+      : hintMode === "blind" ? { title: "Try again", body: "Tap a number to hear that sound again." }
+      : primaryCue === "texture" ? texture
+      : primaryCue === "place" ? { title: direction.title, body: gathersTexture ? place.body : "Same note name. Try another octave." }
+      : { title: direction.title, body: primaryCue === "interval" ? interval.body : place.body };
+    const voiceName = voice === "upper" ? "Top notes" : voice === "bass" ? "Bottom notes" : "Full texture";
+    const feedbackArrow = !hintsPaused && feedback?.status === "searching" && hintMode === "compass" && !chordCountMismatch
+      ? feedback.pitchDirection === "higher" ? "↑ " : feedback.pitchDirection === "lower" ? "↓ " : "" : "";
+
+    return <main className={cx(styles.palette, focus.frame)} hidden={view === "suspended"} data-demo={isDemo || undefined}>
+      <div className={focus.desk}>
+        <header className={focus.header}>
+          <h1><svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round">
+            <path d="M3 12v4m5-9v14M14 3v22m6-16v10m5-8v6"/>
+          </svg>Sound Finder</h1>
+          {isDemo ? demoControls : <>
+            {demoButton}
+            <SoundFinderOptions>
+              {searchControls}
+              <div className={focus.levels}>{soundControls}</div>
+              <div className={focus.input}>{standalone.input}</div>
+            </SoundFinderOptions>
+          </>}
+        </header>
+        <div className={focus.song}>
+          <div><h2 title={imported.fileName}>{imported.title}</h2>
+            <p>{isDemo ? "Silent demo" : voiceName}{practiceHand !== "both" && (practiceHand === "right" ? " · Upper staff" : " · Lower staff")} · {timeSpanLabel(timeSpan)}</p>
+          </div>
+          {isDemo ? <span>{demoStep} / {demoProbes.length} tries</span> : scorePicker}
+        </div>
+        {fileState === "loading" || fileState === "error" ? <p role={fileState === "error" ? "alert" : "status"}>{fileNotice}</p> : null}
+        {!isDemo && <div className={focus.transport}>
+          <button type="button" className={focus.listen} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0}
+            onClick={playing ? stopReferenceAndProbe : () => void playReference()}>
+            <span aria-hidden="true">{playing ? "■" : "▶"}</span>{playing ? "Stop" : "Listen"}
+          </button>
+          {frameStepper}
+          {playing && <progress aria-label="Phrase playback" value={playbackProgress} max={1} />}
+        </div>}
+        {/unavailable|could not|cannot|browser-safe/.test(audioNotice) && <p role="alert">{audioNotice}</p>}
+        <div className={focus.staff}>
+          <SoundFinderStaff notes={played} />
+        </div>
+        <div className={focus.feedback} data-success={feedback?.status === "caught"}>
+          <strong>{feedbackArrow}{cue.title}</strong>
+          <p>{isDemo ? centralInstruction : cue.body}</p>
+          {hintsPaused && <button type="button" onClick={onResumeCapture}>Resume capture</button>}
+        </div>
+        <div className={focus.phrase}>
+          <div className={focus.status}>
+            <span>{matched} of {total} found</span>
+            {!isDemo && !listeningOnly && <>
+              <button type="button" disabled={playing} onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset"}</button>
+              <button ref={revealButtonRef} type="button" disabled={playing} aria-haspopup="dialog" onClick={() => setRevealed(true)}>Reveal</button>
+            </>}
+          </div>
+          <ol ref={memoryListRef} aria-label={isDemo ? "Phrase progress" : "Tap a number to hear one sound"}>
+            {timelineLandings.map(({ id, landing, targetIndex, timelineIndex }) => {
+              const caught = targetIndex != null && targetIndex < matched;
+              const current = targetIndex === matched && canProbe;
+              const echo = canProbe && hintMode !== "blind" && futureEchoes.some((entry) => entry.landingId === id);
+              const symbol = !landing ? "—" : auditioningAttackId === id ? "♪" : caught ? "✓" : echo ? "↗" : timelineIndex + 1;
+              const label = timelineStoneLabel(timelineIndex, targetIndex, matched, canProbe, !landing);
+              return <li key={id} data-found={caught} data-echo={echo} aria-current={current ? "step" : undefined}>
+                {landing && !isDemo
+                  ? <button type="button" aria-label={`Hear sound ${timelineIndex + 1}. ${label}`} disabled={playing} onClick={() => void playAttackHint(landing, timelineIndex)}>{symbol}</button>
+                  : <span aria-label={label}>{symbol}</span>}
+              </li>;
+            })}
+          </ol>
+          {!isDemo && timelineTotal > 0 && <p>Tap a number to hear one sound.</p>}
+        </div>
+        {!isDemo && <SoundFinderKeys onKey={standalone.onKey} played={played} disabled={playing || hintsPaused} connected={standalone.connected} />}
+        {revealed && <section className={styles.revealDrawer} role="dialog" aria-modal="true" aria-labelledby="answers-heading" onKeyDown={handleRevealKeyDown}>
+          <header>
+            <div><span>Phrase notes</span><h4 id="answers-heading">Tap a sound to hear it again.</h4></div>
+            <button ref={revealCloseRef} type="button" onClick={() => closeReveal()}>Close</button>
+          </header>
+          <ol className={focus.answers}>
+            {timelineLandings.map(({ id, landing, timelineIndex }) => landing && <li key={id}>
+              <button type="button" onClick={() => void playAttackHint(landing, timelineIndex)}>
+                <span>{auditioningAttackId === id ? "♪" : "▶"} Sound {timelineIndex + 1}</span>
+                <span>{landing.notes.map(midiLabel).join(" + ")}</span>
+              </button>
+            </li>)}
+          </ol>
+        </section>}
+        {announcements}
       </div>
+    </main>;
+  }
+
+  return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen} data-demo={isDemo || undefined}>
+    {isDemo ? <header className={styles.demoHeader}>
+      <div className={styles.identity}><span>Sound Finder · Visual demo</span><h3 id="ear-search-title">{imported.title}</h3></div>
+      {demoControls}
+    </header> : <header className={styles.commandDeck}>
+      <div className={styles.identity}><span>{twoHand ? "Sound Finder · two-staff path" : "Sound Finder · untimed score phrase"}</span><h3 id="ear-search-title" title={`${imported.title} · ${imported.fileName}`}>{imported.title}</h3><p title="Start numbers mark fixed half-bar positions. Changing the window length keeps the same starting point.">Start {chunk ? formatEarSearchFrameStart(chunk) : "—"} · {timeSpanLabel(timeSpan)} window{clippedAtScoreEnd ? " · ends at score end" : ""} · {twoHand ? "staff route visible · pitch locked" : "pitch locked · pending staff hidden"}</p>{scorePicker}</div>
+      {searchControls}
       <div className={styles.transport}>
-        <div className={styles.chunkStepper}><button type="button" disabled={safeChunkIndex <= 0} onClick={() => { prepareTargetChange(); setChunkIndex(Math.max(0, safeChunkIndex - 1)); }} aria-label="Previous frame start">←</button><select aria-label="Frame start" title="Fixed half-bar starts; window length does not change these numbers" value={safeChunkIndex} onChange={(event) => { prepareTargetChange(); setChunkIndex(Number(event.target.value)); }}>{chunks.map((candidate, index) => <option key={candidate.ordinal} value={index}>Start {formatEarSearchFrameStart(candidate)}</option>)}</select><button type="button" disabled={safeChunkIndex >= chunks.length - 1} onClick={() => { prepareTargetChange(); setChunkIndex(Math.min(chunks.length - 1, safeChunkIndex + 1)); }} aria-label="Next frame start">→</button></div>
+      {frameStepper}
         {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}>Stop</button> : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}>{hasHeard ? "Hear whole frame again" : "Hear hidden phrase"}</button>}
         {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset probes"}</button> : null}
       </div>
-    </header>
+    </header>}
 
     {fileState === "loading" || fileState === "error" ? <p className={styles.scoreImportNotice} role={fileState === "error" ? "alert" : "status"}>{fileNotice}</p> : null}
 
@@ -951,12 +1195,18 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
       <div className={cx(styles.statusStrip, hintsPaused && styles.isCapturePaused)} data-gathering={gathering || undefined}>
         <span className={cx(styles.phaseLamp, styles[`phase_${hintsPaused ? "paused" : visiblePhase}`])} aria-hidden="true" />
         <div><div className={styles.statusHeading}><strong>{phaseTitle}</strong><span className={styles.inputReceipt} data-input-active={activeNotes.length > 0 || gathering} aria-label={inputReceipt}>{inputReceipt}</span></div><small role="status" aria-live="polite">{hintsPaused ? "Keyboard colors are live; no new probes are counted until capture resumes." : gathering ? gatherSummary : audioNotice}</small></div>
-        {hintsPaused ? <button type="button" className={styles.resumeHintsButton} onClick={onResumeCapture}>Resume hints</button> : null}
+        {!isDemo ? <div className={styles.statusActions}>
+          {hintsPaused ? <button type="button" className={styles.resumeHintsButton} onClick={onResumeCapture}>Resume hints</button> : null}
+          {!kiosk && <a className={styles.focusLink} href="./sound-finder/">Staff view</a>}
+          {demoButton}
+        </div> : null}
       </div>
 
       <div className={styles.stage}>
         <aside className={cx(styles.memoryRail, styles.memoryRailDense, twoHand && styles.twoHandMemory)} aria-label={twoHand ? "Two-staff hidden phrase memory" : "Hidden phrase memory"} data-density="dense">
-          <div><span>{twoHand ? "Two-staff route" : "Shared score clock"}</span><strong>{listeningOnly ? tooDense ? `${targetLandings.length} attacks · listening only` : "No new attack · listening only" : `${matched} / ${total} attacks found`}</strong><small>{twoHand ? "↑ upper · ↓ lower · ↕ both together · — rest. Pitch stays hidden." : `${timelineTotal} written attack${timelineTotal === 1 ? "" : "s"}${staffRestCount ? ` · ${staffRestCount} rest${staffRestCount === 1 ? "" : "s"} in this layer` : ""} · ${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"}. Staff appears only after a find.`} Select ▶ for an attack ear hint. Gold ↗ or n/m is a future echo, never credit.</small>{!targetLandings.length ? <small role="status">This frame has no new attack in the {practiceHand === "right" ? "upper" : practiceHand === "left" ? "lower" : "selected"} staff. Hear its holds and rests on the unchanged score clock.</small> : tooDense ? <small role="status">This frame exceeds the {EAR_SEARCH_MAX_LANDINGS}-attack search limit. Hear it intact, then choose a shorter time frame for probing.</small> : null}{twoHand ? <div className={styles.handTotals}>
+          <div><span>{twoHand ? "Two-staff route" : "Shared score clock"}</span><strong>{listeningOnly ? tooDense ? `${targetLandings.length} attacks · listening only` : "No new attack · listening only" : `${matched} / ${total} attacks found`}</strong><small>{kiosk
+            ? "Tap ▶ to listen. Gold means you played a sound from later in the phrase."
+            : <>{twoHand ? "↑ upper · ↓ lower · ↕ both together · — rest. Pitch stays hidden." : `${timelineTotal} written attack${timelineTotal === 1 ? "" : "s"}${staffRestCount ? ` · ${staffRestCount} rest${staffRestCount === 1 ? "" : "s"} in this layer` : ""} · ${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"}. Staff appears only after a find.`} Select ▶ for an attack ear hint. Gold ↗ or n/m is a future echo, never credit.</>}</small>{!targetLandings.length ? <small role="status">This frame has no new attack in the {practiceHand === "right" ? "upper" : practiceHand === "left" ? "lower" : "selected"} staff. Hear its holds and rests on the unchanged score clock.</small> : tooDense ? <small role="status">This frame exceeds the {EAR_SEARCH_MAX_LANDINGS}-attack search limit. Hear it intact, then choose a shorter time frame for probing.</small> : null}{twoHand ? <div className={styles.handTotals}>
             <span data-staff="upper" role="progressbar" aria-label="Upper staff landings caught" aria-valuemin={0} aria-valuemax={handProgress.upper.total} aria-valuenow={handProgress.upper.caught}><b>U</b><em>upper</em><strong>{handProgress.upper.caught}/{handProgress.upper.total}</strong></span>
             <span data-staff="lower" role="progressbar" aria-label="Lower staff landings caught" aria-valuemin={0} aria-valuemax={handProgress.lower.total} aria-valuenow={handProgress.lower.caught}><b>L</b><em>lower</em><strong>{handProgress.lower.caught}/{handProgress.lower.total}</strong></span>
           </div> : null}</div>
@@ -966,7 +1216,7 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
             const current = item.targetIndex !== null && item.targetIndex === matched && !evaluation?.complete && canProbe;
             const showStaff = twoHand || caught;
             const visibleStaff = showStaff ? item.landing?.staff ?? "unknown" : item.isStaffRest ? "rest" : "hidden";
-            const futureEcho = futureEchoes.find((echo) => echo.landingId === item.id);
+            const futureEcho = canProbe ? futureEchoes.find((echo) => echo.landingId === item.id) : undefined;
             const futureFraction = futureEcho ? `${futureEcho.matchedNoteCount}/${futureEcho.targetNoteCount}` : null;
             const auditioning = auditioningAttackId === item.id;
             const futureStyle = futureEcho ? ({
@@ -976,11 +1226,12 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
             } as CSSProperties) : undefined;
             return <li key={item.id} data-staff={visibleStaff} data-future-echo={futureEcho ? "true" : undefined} data-auditioning={auditioning ? "true" : undefined} style={futureStyle} aria-label={item.isStaffRest ? label : undefined} className={cx(item.isStaffRest && styles.isRest, item.landing && styles.hasAttackButton, caught && styles.isCaught, current && styles.isCurrent)}>{item.landing ? <button type="button" className={styles.memoryChipButton} disabled={visiblePhase === "playing"} onClick={() => void playAttackHint(item.landing!, item.timelineIndex)} aria-label={`Play hidden attack ${item.timelineIndex + 1} as an ear hint.${futureEcho ? ` ${futureEcho.matchedNoteCount} of ${futureEcho.targetNoteCount} notes in this later attack were present in your last probe.` : ""}${showStaff ? ` ${staffLabel(item.landing.staff)}.` : ""}`}><i aria-hidden="true">{auditioning ? "♪" : futureEcho ? futureEcho.targetNoteCount === 1 ? "↗" : futureFraction : showStaff ? staffGlyph(item.landing.staff) : "▶"}</i><span className="sr-only">{futureEcho ? `${item.timelineIndex + 1} · future ${futureFraction} present` : showStaff ? `${item.timelineIndex + 1} · ${staffLabel(item.landing.staff)}` : `${item.timelineIndex + 1} · hear attack`}</span></button> : <><i aria-hidden="true">—</i><span className="sr-only">{`${item.timelineIndex + 1} · staff rest`}</span></>}</li>;
           }) : <li data-staff="rest" aria-label="Full frame rest; no written attack" className={styles.isRest}><i aria-hidden="true">—</i><span className="sr-only">full frame · rest</span></li>}</ol>
-          <div className={styles.memoryFooter}><strong>{timeSpanLabel(timeSpan)} score-time frame{twoHand && handProgress.shared.total ? ` · ${handProgress.shared.total} together` : ""}</strong><span>{restSpanCount ? `${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"} · ${(restDurationMs / 1_000).toFixed(1)} s at this tempo` : "Sound continues across the full frame"}</span><small>{twoHand ? "Staff lanes come from the uploaded score. MIDI reports keys, not which hand pressed them. " : ""}No early, late, or tempo judgment. Leading, interior, and trailing rests plus written holds use the whole selected frame.</small></div>
+          <div className={styles.memoryFooter}><strong>{timeSpanLabel(timeSpan)} score-time frame{twoHand && handProgress.shared.total ? ` · ${handProgress.shared.total} together` : ""}</strong><span>{restSpanCount ? `${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"} · ${(restDurationMs / 1_000).toFixed(1)} s at this tempo` : "Sound continues across the full frame"}</span><small>{kiosk ? "Rests and holds are included. Play at your own pace." : <>{twoHand ? "Staff lanes come from the uploaded score. MIDI reports keys, not which hand pressed them. " : ""}No early, late, or tempo judgment. Leading, interior, and trailing rests plus written holds use the whole selected frame.</>}</small></div>
         </aside>
 
         <main className={cx(styles.compassField, twoHand && styles.twoHandCompassField)}>
-          <div className={styles.playbackLine} role="progressbar" aria-label="Hidden reference playback" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(playbackProgress * 100)}><i style={{ width: `${playbackProgress * 100}%` }} /><span>{hintsPaused ? "Capture paused · hints are held" : visiblePhase === "playing" ? `${Math.round(playbackProgress * 100)}% of ${timeSpanLabel(timeSpan)} · ${playbackCue ? playbackCue.kind === "carry" ? "held sound" : "new attack sounding" : "rest / silence"}` : visiblePhase === "complete" ? listeningOnly ? "whole score-time frame heard" : "all selected-staff attacks found" : hasHeard ? "whole frame heard · probing is ready" : canProbe ? "probes ready · reference optional" : "reference optional"}</span></div>
+          {isDemo ? <div className={styles.playbackLine} role="progressbar" aria-label="Demo matches" aria-valuenow={matched} aria-valuemin={0} aria-valuemax={total}><i style={{ width: `${matched / total * 100}%` }} /><span>{matched} of {total} found</span></div>
+          : <div className={styles.playbackLine} role="progressbar" aria-label="Hidden reference playback" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(playbackProgress * 100)}><i style={{ width: `${playbackProgress * 100}%` }} /><span>{hintsPaused ? "Capture paused · hints are held" : visiblePhase === "playing" ? `${Math.round(playbackProgress * 100)}% of ${timeSpanLabel(timeSpan)} · ${playbackCue ? playbackCue.kind === "carry" ? "held sound" : "new attack sounding" : "rest / silence"}` : visiblePhase === "complete" ? listeningOnly ? "whole score-time frame heard" : "all selected-staff attacks found" : hasHeard ? "whole frame heard · probing is ready" : canProbe ? "probes ready · reference optional" : "reference optional"}</span></div>}
           {twoHand ? <div className={styles.handCue} data-staff={currentStaff ?? "complete"} role="group" aria-label={`${handCueVerb}: ${staffLabel(currentStaff)}. Pitch remains hidden.`}>
             <div className={styles.handLane} data-lane="upper" data-active={currentStaff === "upper" || currentStaff === "both"}><span>Upper staff</span><strong>written score lane</strong><small>{handProgress.upper.caught} of {handProgress.upper.total} caught</small></div>
             <div className={styles.handCueCore}><i aria-hidden="true">{staffGlyph(currentStaff)}</i><span>{handCueVerb}</span><strong>{staffLabel(currentStaff)}</strong><small>{currentStaff === "both" ? "One landing · gather both staff anchors" : currentStaff === "silence" ? "Hold the gap; the next pitch stays hidden" : currentStaff == null ? "Replay before revealing" : "Pitch remains hidden"}</small></div>
@@ -997,23 +1248,22 @@ export function PianoEarSearchHud({ events, activeNotes, showConventions, frozen
         </main>
 
         <aside className={styles.probeDock}>
-          <div><span>Recent probes</span><strong>{hintsPaused ? "Capture paused · no new probes counted" : gathering ? `${gatheringKeys} played key${gatheringKeys === 1 ? "" : "s"} gathering · not yet judged` : listeningOnly ? "Listen to this frame; no probe target is active" : clusters.length ? `${evaluation?.probeCount ?? clusters.length} explored · latest ${clusters.length} shown` : twoHand ? "Waiting for keyboard probes" : "Waiting for your hands"}</strong><small>{listeningOnly ? "A rest-only or over-dense frame remains audible and navigable instead of disappearing." : "The latest 64 probes stay visible; caught progress persists independently and seconds between probes do not matter."}</small></div>
+          <div><span>Recent probes</span><strong>{hintsPaused ? "Capture paused · no new probes counted" : gathering ? `${gatheringKeys} played key${gatheringKeys === 1 ? "" : "s"} gathering · not yet judged` : listeningOnly ? "Listen to this frame; no probe target is active" : clusters.length ? `${evaluation?.probeCount ?? clusters.length} explored · latest ${clusters.length} shown` : twoHand ? "Waiting for keyboard probes" : "Waiting for your hands"}</strong><small>{listeningOnly ? "A rest-only or over-dense frame remains audible and navigable instead of disappearing." : kiosk ? "Take your time. A wrong guess keeps your earlier finds." : "The latest 64 probes stay visible; caught progress persists independently and seconds between probes do not matter."}</small></div>
           <ol>{clusters.slice(-8).map((cluster, index) => <li key={`${cluster.id}-${index}`} className={accepted.has(cluster.id) ? styles.isAccepted : undefined}><i aria-hidden="true">{accepted.has(cluster.id) ? "✓" : "·"}</i><div><strong>{accepted.has(cluster.id) ? "caught" : "exploring"}</strong><small>{cluster.notes.length > 1 ? `${cluster.notes.length} played keys together` : "one played key"}</small></div></li>)}</ol>
-          <div className={styles.probeRules}><p><b>Sound:</b> your piano or DAW</p><p><b>Data:</b> attacks only</p><p><b>Clock:</b> deliberately ignored</p><p><b>{twoHand ? "Staff:" : "Meaning:"}</b> {twoHand ? "from MusicXML, never inferred from MIDI pitch" : "separate cues, never a musicality score"}</p></div>
+          {isDemo ? <div className={styles.probeRules}><p>Choose which notes, colors, and staff lines flash in the <b>Visuals</b> menu.</p></div>
+            : kiosk ? <div className={styles.probeRules}><p>Your piano plays the notes. Only fresh key presses count.</p></div>
+            : <div className={styles.probeRules}><p><b>Sound:</b> your piano or DAW</p><p><b>Data:</b> attacks only</p><p><b>Clock:</b> deliberately ignored</p><p><b>{twoHand ? "Staff:" : "Meaning:"}</b> {twoHand ? "from MusicXML, never inferred from MIDI pitch" : "separate cues, never a musicality score"}</p></div>}
         </aside>
       </div>
 
-      <footer className={styles.footerDeck}>
-        <div><strong>MIDI remains silent.</strong><span>Only explicit frame and chip ear-hint controls create sound. {twoHand ? "Upper/lower labels describe the score; MIDI cannot see which physical hand played. " : ""}Sustain and held keys do not become new attacks.</span></div>
-        <label><span>Frame + hint level · {referenceVolume}%</span><input type="range" min={0} max={100} value={referenceVolume} aria-label="Sound Finder frame and hint level" aria-valuetext={`${referenceVolume} percent`} onChange={(event) => { const value = Number(event.target.value); setReferenceVolume(value); const context = audioContextRef.current; const master = audioMasterRef.current; if (context && master && context.state !== "closed") master.gain.setTargetAtTime(referenceGain(value), context.currentTime, .025); }} /></label>
-        <label><span>Tempo · {tempoPercent}%</span><input type="range" min={45} max={100} step={1} value={tempoPercent} aria-label="Hidden phrase tempo" aria-valuetext={`${tempoPercent} percent of score tempo`} onChange={(event) => { prepareTargetChange(); setTempoPercent(Number(event.target.value)); }} /></label>
-        {gathersTexture ? <label title="Time from the first played key, separate from live HUD grouping. Saved for this tab; rhythm is not graded."><span>Chord gather</span><select value={clusterWindow} onChange={(event) => changeGatherWindow(parseEarSearchChordWindow(event.target.value))}>{EAR_SEARCH_CHORD_WINDOWS.map((windowMs) => <option key={windowMs} value={windowMs}>{windowMs === 300 ? "Close" : windowMs === 600 ? "Forgiving" : "Slow build"} · {windowMs} ms</option>)}</select></label> : null}
+      {!isDemo && <footer className={styles.footerDeck}>
+        {kiosk ? <div><strong>Playing by ear</strong><span>Reveal the exact map when you want to see the notes.</span></div> : <div><strong>MIDI remains silent.</strong><span>Only explicit frame and chip ear-hint controls create sound. {twoHand ? "Upper/lower labels describe the score; MIDI cannot see which physical hand played. " : ""}Sustain and held keys do not become new attacks.</span></div>}
+      {soundControls}
         <button ref={revealButtonRef} type="button" className={styles.revealButton} disabled={visiblePhase === "playing" || !searchLandings.length} aria-pressed={revealed} onClick={() => revealed ? closeReveal(false) : setRevealed(true)}>{revealed ? "Hide exact map" : "Reveal exact map"}</button>
-      </footer>
+      </footer>}
 
-      {revealed ? <section className={styles.revealDrawer} role="dialog" aria-modal="true" aria-labelledby="ear-search-reveal-title" onKeyDown={handleRevealKeyDown}><header><div><span>Chosen disclosure · after listening</span><h4 id="ear-search-reveal-title">Connect the remembered sound to exact semitone places.</h4></div><button ref={revealCloseRef} type="button" onClick={() => closeReveal()}>Close exact map</button></header><RevealedMap notes={searchLandings.map((landing) => ({ ...landing, timelineIndex: (timelineLandings.find((item) => item.id === landing.id)?.timelineIndex ?? 0) + 1 }))} timelineLength={timelineTotal} showConventions={showConventions} showStaff /></section> : null}
-      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{hintsPaused ? `Capture paused. Resume hints to update feedback. ${matched} of ${total} landings remain secure.` : gathering ? gatherSummary : listeningOnly && visiblePhase === "complete" ? tooDense ? `Full frame heard. ${targetLandings.length} attacks exceed the ${EAR_SEARCH_MAX_LANDINGS}-attack search limit; choose a shorter frame.` : "Full frame heard. This selected staff has no new attack to search." : feedbackAnnouncement(feedback, matched, total, Boolean(evaluation?.complete), visiblePhase, hintMode, evaluation?.probeCount ?? 0, primaryCue)}{twoHand && !hintsPaused && visiblePhase !== "complete" ? ` ${handCueVerb}: ${staffLabel(currentStaff)}. Pitch remains hidden.` : ""}</p>
-      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{futureEchoAnnouncement}</p>
+      {exactMap}
+      {announcements}
     </>}
   </section>;
 }

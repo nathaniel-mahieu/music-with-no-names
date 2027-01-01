@@ -14,11 +14,11 @@ export type PianoScreenKeyboardWindow = {
 };
 
 /** Manual octave windows only: no score, expected note, or target enters here. */
-export function pianoScreenKeyboardWindow(requestedStart = DEFAULT_PIANO_SCREEN_START): PianoScreenKeyboardWindow {
+export function pianoScreenKeyboardWindow(requestedStart = DEFAULT_PIANO_SCREEN_START, keyCount: 13 | 25 = PIANO_SCREEN_KEY_COUNT): PianoScreenKeyboardWindow {
   const start = Number.isFinite(requestedStart)
     ? Math.max(0, Math.min(MAX_PIANO_SCREEN_START, Math.floor(requestedStart / 12) * 12))
     : DEFAULT_PIANO_SCREEN_START;
-  const notes = Array.from({ length: Math.min(PIANO_SCREEN_KEY_COUNT, 128 - start) }, (_, index) => start + index);
+  const notes = Array.from({ length: Math.min(keyCount, 128 - start) }, (_, index) => start + index);
   return {
     start,
     notes,

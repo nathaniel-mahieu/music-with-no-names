@@ -18,6 +18,33 @@ test("the blank screen keyboard begins with the unchanged 25 physical keys", () 
   assert.equal(pianoScreenKeyPlacement(72, window).physicalPosition, 25);
 });
 
+test("compact keys span one octave with wider white keys and a shared endpoint", () => {
+  const window = pianoScreenKeyboardWindow(undefined, 13);
+  assert.deepEqual(window.whiteNotes, [48, 50, 52, 53, 55, 57, 59, 60]);
+  assert.equal(pianoScreenKeyPlacement(48, window).widthPercent, 12.5);
+  assert.equal(pianoScreenKeyPlacement(49, window).leftPercent, 12.5);
+  assert.equal(pianoScreenKeyPlacement(60, window).physicalPosition, 13);
+  assert.equal(pianoScreenKeyboardWindow(window.start + 12, 13).notes[0], window.notes.at(-1));
+  assert.throws(() => pianoScreenKeyPlacement(61, window), /outside/);
+});
+
+test("compact octave shifts cover every MIDI key and resize the clipped top octave", () => {
+  const reached = new Set<number>();
+  for (let start = 0; start <= MAX_PIANO_SCREEN_START; start += 12) {
+    const window = pianoScreenKeyboardWindow(start, 13);
+    assert.equal(window.canMoveLower, start > 0);
+    assert.equal(window.canMoveHigher, start < MAX_PIANO_SCREEN_START);
+    assert.equal(window.octavesFromCenter, (start - DEFAULT_PIANO_SCREEN_START) / 12);
+    assert.equal(window.notes.length, start === 120 ? 8 : 13);
+    window.notes.forEach((note) => reached.add(note));
+  }
+  assert.deepEqual([...reached], Array.from({ length: 128 }, (_, index) => index));
+  const last = pianoScreenKeyPlacement(127, pianoScreenKeyboardWindow(120, 13));
+  assert.equal(last.totalKeys, 8);
+  assert.equal(last.widthPercent, 20);
+  assert.equal(last.leftPercent + last.widthPercent, 100);
+});
+
 test("manual octave windows can reach every MIDI key without leaving MIDI bounds", () => {
   const reached = new Set<number>();
   for (let start = 0; start <= MAX_PIANO_SCREEN_START; start += 12) {

@@ -56,7 +56,6 @@ import {
   nearestMidiForPitchClass,
   noteContext,
   pairwiseIntervals,
-  parseMidiMessage,
   phraseChangeProfile,
   phraseBreathMap,
   pitchClassFromMidi,
@@ -149,30 +148,17 @@ import { PianoScaleGravityHud } from "@/app/PianoScaleGravityHud";
 import { PianoSightReadingHud } from "@/app/PianoSightReadingHud";
 import { PianoEchoKeyHud } from "@/app/PianoEchoKeyHud";
 import { PianoScoreFlowHud } from "@/app/PianoScoreFlowHud";
+import { KioskToolbar, KIOSK_TOOLS } from "./sound-finder/kiosk/KioskToolbar";
 import { PianoEarSearchHud } from "@/app/PianoEarSearchHud";
 import { PianoAbsolutePitchHud } from "@/app/PianoAbsolutePitchHud";
 import { PianoAnchorDrillHud } from "@/app/PianoAnchorDrillHud";
 import { PIANO_TRAINER_TONE_DURATION_MS, usePianoTrainerTone } from "@/app/usePianoTrainerTone";
 import { usePitchVisuals } from "./PitchVisuals";
-import { createPianoFramePublisher, midiMessageTimeStamp } from "@/lib/piano-live-input";
+import { useMidiKeyboard, usePianoFramePublisher } from "./useMidiKeyboard";
 import { DEFAULT_PIANO_SCREEN_START, pianoScreenKeyboardWindow, pianoScreenKeyPlacement, pianoScreenRangeLabel } from "@/lib/piano-screen-keyboard";
 import { ECHO_KEY_LESSON_STORAGE_KEY } from "@/lib/echo-key-model";
 import { IMMERSION_HISTORY_ATTACKS, IMMERSION_MAX_FIELD_NOTES, immersionHistory } from "@/lib/piano-immersion-model";
 
-type MidiInputLike = {
-  id: string;
-  name?: string | null;
-  manufacturer?: string | null;
-  state?: string;
-  onmidimessage: ((event: { data: Uint8Array; timeStamp?: number }) => void) | null;
-  addEventListener?: (type: "midimessage", listener: (event: { data: Uint8Array }) => void) => void;
-  removeEventListener?: (type: "midimessage", listener: (event: { data: Uint8Array }) => void) => void;
-};
-type MidiAccessLike = { inputs: Map<string, MidiInputLike>; onstatechange: (() => void) | null };
-type NavigatorWithMidi = Navigator & {
-  requestMIDIAccess?: (options?: { sysex?: boolean }) => Promise<MidiAccessLike>;
-};
-const MIDI_SESSION_CONNECT_KEY = "music-with-no-names:midi-connected:v1";
 type HudNoteEvent = {
   id: number;
   note: number;
@@ -225,7 +211,6 @@ type FocusLensDefinition = {
   group?: FocusLensGroup;
   status?: "todo";
 };
-type MidiConnectionPhase = "idle" | "requesting" | "permission-denied" | "unsupported" | "ready-no-device" | "connected";
 function isEarSearchLens(lens: FocusLens) {
   return lens === "ear-search" || lens === "ear-search-hands";
 }
@@ -343,12 +328,6 @@ type LandmarkRouteCompareSession = {
   targetPathId: LandmarkPathId;
 };
 
-type MidiCallbacks = {
-  onAttack: (note: number, velocity: number, channel: number, fieldNotes: number[], atMs: number) => void;
-  onRelease: (note: number, channel: number, atMs: number, heldByPedal: boolean) => void;
-  onSustain: (down: boolean, channel: number, atMs: number, releasedNotes: number[]) => void;
-};
-
 type PersistedPianoSession = {
   version: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27;
   phraseEvents: HudNoteEvent[];
@@ -413,6 +392,7 @@ const FOCUS_LENSES: FocusLensDefinition[] = [
   { id: "research", label: "Research HUD", description: "Compare alternate relationship maps", tier: "secondary", group: "develop" },
   { id: "experience", label: "Experience", description: "Keep your response separate from the model", tier: "secondary", group: "develop" },
 ];
+const KIOSK_LENSES = KIOSK_TOOLS.map((id) => ({ id, label: FOCUS_LENSES.find((lens) => lens.id === id)!.label }));
 const PRIMARY_FOCUS_LENSES = FOCUS_LENSES.filter((lens) => lens.tier === "primary");
 const SECONDARY_FOCUS_GROUPS: Array<{ id: FocusLensGroup; label: string; lenses: FocusLensDefinition[] }> = [
   { id: "practice", label: "Practice", lenses: FOCUS_LENSES.filter((lens) => lens.group === "practice") },
@@ -921,198 +901,6 @@ function gestureSlots(gesture: HudChordGesture, events: HudNoteEvent[]) {
   const start = events.findIndex((event) => event.id === gesture.attacks[0].id);
   const end = events.findIndex((event) => event.id === gesture.attacks.at(-1)!.id);
   return { start: Math.max(0, start), end: Math.max(0, end) };
-}
-
-function usePianoFramePublisher(publish: () => void) {
-  const publishRef = useRef(publish);
-  useEffect(() => { publishRef.current = publish; }, [publish]);
-  const publisher = useMemo(() => createPianoFramePublisher(
-    () => publishRef.current(),
-    (callback) => window.requestAnimationFrame(callback),
-    (id) => window.cancelAnimationFrame(id),
-  ), []);
-  useEffect(() => () => publisher.cancel(), [publisher]);
-  return publisher;
-}
-
-function useMidiKeyboard(callbacks: MidiCallbacks) {
-  const { rememberMidiInput } = usePitchVisuals();
-  const accessRef = useRef<MidiAccessLike | null>(null);
-  const selectedInputIdRef = useRef("");
-  const pressedRef = useRef(new Set<number>());
-  const sustainedRef = useRef(new Set<number>());
-  const sustainDownRef = useRef(false);
-  const notesRef = useRef(new Map<number, number>());
-  const noteChannelsRef = useRef(new Map<number, number>());
-  const callbacksRef = useRef(callbacks);
-  const [phase, setPhase] = useState<MidiConnectionPhase>("idle");
-  const [inputs, setInputs] = useState<MidiInputLike[]>([]);
-  const [selectedInputId, setSelectedInputId] = useState("");
-  const [notes, setNotes] = useState<Map<number, number>>(new Map());
-  const [pressed, setPressed] = useState<Set<number>>(new Set());
-  const [sustained, setSustained] = useState<Set<number>>(new Set());
-  const [status, setStatus] = useState("Connect a MIDI keyboard, or use the silent on-screen keys.");
-
-  useEffect(() => { callbacksRef.current = callbacks; }, [callbacks]);
-
-  const publishNow = useCallback(() => {
-    setNotes(new Map(notesRef.current));
-    setPressed(new Set(pressedRef.current));
-    setSustained(new Set(sustainedRef.current));
-  }, []);
-  const { schedule: publish } = usePianoFramePublisher(publishNow);
-
-  const clear = useCallback(() => {
-    pressedRef.current.clear();
-    sustainedRef.current.clear();
-    sustainDownRef.current = false;
-    notesRef.current.clear();
-    noteChannelsRef.current.clear();
-    publish();
-  }, [publish]);
-
-  const finalizeActiveNotes = useCallback(() => {
-    const atMs = performance.now();
-    const sustainedByChannel = new Map<number, number[]>();
-    sustainedRef.current.forEach((note) => {
-      const channel = noteChannelsRef.current.get(note) ?? 0;
-      const channelNotes = sustainedByChannel.get(channel) ?? [];
-      channelNotes.push(note);
-      sustainedByChannel.set(channel, channelNotes);
-    });
-    sustainedByChannel.forEach((releasedNotes, channel) => {
-      callbacksRef.current.onSustain(false, channel, atMs, releasedNotes);
-    });
-    pressedRef.current.forEach((note) => {
-      callbacksRef.current.onRelease(note, noteChannelsRef.current.get(note) ?? 0, atMs, false);
-    });
-    clear();
-  }, [clear]);
-
-  const selectInput = useCallback((inputId: string) => {
-    if (inputId !== selectedInputIdRef.current) finalizeActiveNotes();
-    selectedInputIdRef.current = inputId;
-    setSelectedInputId(inputId);
-  }, [finalizeActiveNotes]);
-
-  const refreshInputs = useCallback((access: MidiAccessLike) => {
-    const next = Array.from(access.inputs.values()).filter((input) => input.state !== "disconnected");
-    const current = selectedInputIdRef.current;
-    const nextSelectedId = next.some((input) => input.id === current) ? current : next[0]?.id ?? "";
-    setInputs(next);
-    if (nextSelectedId !== current) {
-      // Finalize captured durations as well as held-key lights. A device cannot
-      // send its pending note-offs after it has disappeared.
-      finalizeActiveNotes();
-    }
-    selectedInputIdRef.current = nextSelectedId;
-    setSelectedInputId(nextSelectedId);
-    setPhase(next.length ? "connected" : "ready-no-device");
-    setStatus(next.length ? `${next.length} MIDI input${next.length === 1 ? "" : "s"} available.` : "Permission is ready; connect or power on a MIDI keyboard.");
-  }, [finalizeActiveNotes]);
-
-  const connect = useCallback(async () => {
-    const request = (navigator as NavigatorWithMidi).requestMIDIAccess;
-    if (!request) {
-      setPhase("unsupported");
-      setStatus("This browser does not expose MIDI input. The silent on-screen keys still work.");
-      return;
-    }
-    setPhase("requesting");
-    setStatus("Waiting for MIDI permission…");
-    try {
-      const access = await request.call(navigator, { sysex: false });
-      accessRef.current = access;
-      refreshInputs(access);
-      access.onstatechange = () => refreshInputs(access);
-      try { window.sessionStorage.setItem(MIDI_SESSION_CONNECT_KEY, "1"); } catch { /* MIDI remains connected for this page. */ }
-    } catch {
-      setPhase("permission-denied");
-      setStatus("MIDI permission was not granted. Retry, or use the silent on-screen keys.");
-    }
-  }, [refreshInputs]);
-
-  useEffect(() => {
-    const request = (navigator as NavigatorWithMidi).requestMIDIAccess;
-    if (!request) {
-      const task = window.setTimeout(() => {
-        setPhase("unsupported");
-        setStatus("This browser does not expose MIDI input. The silent on-screen keys still work.");
-      }, 0);
-      return () => window.clearTimeout(task);
-    }
-    let cancelled = false;
-    const reconnect = (() => {
-      try { return window.sessionStorage.getItem(MIDI_SESSION_CONNECT_KEY) === "1"; }
-      catch { return false; }
-    })();
-    if (reconnect) {
-      const task = window.setTimeout(() => { if (!cancelled) void connect(); }, 0);
-      return () => { cancelled = true; window.clearTimeout(task); };
-    }
-    const permissions = navigator.permissions;
-    if (!permissions) return () => { cancelled = true; };
-    void permissions.query({ name: "midi", sysex: false } as unknown as PermissionDescriptor)
-      .then((permission) => {
-        if (!cancelled && permission.state === "granted") void connect();
-      })
-      .catch(() => { /* Some MIDI-capable browsers do not expose a queryable MIDI permission. */ });
-    return () => { cancelled = true; };
-  }, [connect]);
-
-  useEffect(() => {
-    const input = accessRef.current?.inputs.get(selectedInputId);
-    rememberMidiInput(input ?? null);
-    if (!input) return;
-    clear();
-    setPhase("connected");
-    setStatus(`Visualizing ${input.name || "MIDI input"}. No sound is generated or recorded.`);
-    input.onmidimessage = (event) => {
-      const message = parseMidiMessage(event.data);
-      // Delivery can queue behind rendering; retain the device event's original
-      // high-resolution time instead of making a tight chord look rolled.
-      const atMs = midiMessageTimeStamp(event.timeStamp, performance.now());
-      if (message.type === "note-on") {
-        if (sustainedRef.current.has(message.note)) {
-          callbacksRef.current.onSustain(false, noteChannelsRef.current.get(message.note) ?? message.channel, atMs, [message.note]);
-        }
-        pressedRef.current.add(message.note);
-        sustainedRef.current.delete(message.note);
-        notesRef.current.set(message.note, message.velocity);
-        noteChannelsRef.current.set(message.note, message.channel);
-        publish();
-        callbacksRef.current.onAttack(message.note, message.velocity, message.channel, uniqueSorted(Array.from(notesRef.current.keys())), atMs);
-      } else if (message.type === "note-off") {
-        pressedRef.current.delete(message.note);
-        if (sustainDownRef.current) sustainedRef.current.add(message.note);
-        else {
-          notesRef.current.delete(message.note);
-          noteChannelsRef.current.delete(message.note);
-        }
-        callbacksRef.current.onRelease(message.note, message.channel, atMs, sustainDownRef.current);
-        publish();
-      } else if (message.type === "sustain") {
-        const releasedNotes = message.down ? [] : Array.from(sustainedRef.current).filter((note) => !pressedRef.current.has(note));
-        sustainDownRef.current = message.down;
-        if (!message.down) {
-          sustainedRef.current.forEach((note) => {
-            if (!pressedRef.current.has(note)) {
-              notesRef.current.delete(note);
-              noteChannelsRef.current.delete(note);
-            }
-          });
-          sustainedRef.current.clear();
-        }
-        callbacksRef.current.onSustain(message.down, message.channel, atMs, releasedNotes);
-        publish();
-      }
-    };
-    return () => { input.onmidimessage = null; };
-  }, [clear, publish, selectedInputId, rememberMidiInput]);
-
-  useEffect(() => () => { if (accessRef.current) accessRef.current.onstatechange = null; }, []);
-
-  return { clear, connect, inputs, notes, phase, pressed, selectedInputId, setSelectedInputId: selectInput, status, sustained };
 }
 
 function diatonicIndex(note: number, prefer: "sharps" | "flats" = "sharps") {
@@ -4337,7 +4125,7 @@ function SoundModelDisclosure({ value, onChange }: { value: PianoSoundModelId; o
   </div>;
 }
 
-export function PianoLab() {
+export function PianoLab({ kiosk = false }: { kiosk?: boolean } = {}) {
   const [events, setEvents] = useState<HudNoteEvent[]>([]);
   const [phraseEvents, setPhraseEvents] = useState<HudNoteEvent[]>([]);
   const [focusedId, setFocusedId] = useState<number | null>(null);
@@ -4348,7 +4136,7 @@ export function PianoLab() {
   const [latchedNotes, setLatchedNotes] = useState<Map<number, number>>(new Map());
   const [showConventions, setShowConventions] = useState(false);
   const [frozen, setFrozen] = useState(false);
-  const [focusLens, setFocusLens] = useState<FocusLens>("explore");
+  const [focusLens, setFocusLens] = useState<FocusLens>(kiosk ? "ear-search" : "explore");
   const [sightShapesResetVersion, setSightShapesResetVersion] = useState(0);
   const [echoKeyResetVersion, setEchoKeyResetVersion] = useState(0);
   const [scaleQualityEntryAnchorId, setScaleQualityEntryAnchorId] = useState(0);
@@ -4445,6 +4233,9 @@ export function PianoLab() {
   }, []);
 
   useEffect(() => {
+    // The dedicated tablet starts a fresh Sound Finder session. It must not
+    // restore another lab or replay historical MIDI into the score tracker.
+    if (kiosk) return;
     const hydrationTask = window.setTimeout(() => {
       const currentNow = currentHudTime();
       setNowMs(currentNow);
@@ -4608,7 +4399,7 @@ export function PianoLab() {
       setHydrated(true);
     }, 0);
     return () => window.clearTimeout(hydrationTask);
-  }, []);
+  }, [kiosk]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -4622,6 +4413,7 @@ export function PianoLab() {
   }, [boundaryCorrections, chordFocusMode, chordMotionEchoSession, chordVoicingEchoSession, chordWindowMs, controlledSonoritySession, focusLens, frameMode, ghostChord, ghostNotes, gravityCounterfactualSession, hydrated, isEarSearchFocus, landmarkCounterfactualSession, landmarkPathId, landmarkPerformanceCapture, landmarkRouteCompareSession, landmarkStepIndex, landmarkTransposeSession, lockedDoMidi, lockedScaleId, membershipCorrections, motifEchoSession, motionFocusMode, phraseCompareSession, phraseEvents, pulseMirrorSession, resolutionForkSet, resolutionTarget, scaleFingerprintSession, scaleWalkSession, showConventions, soundModelId]);
 
   useEffect(() => {
+    if (kiosk) return;
     const flushPianoSession = () => {
       const session = persistedPianoSessionRef.current;
       if (!session) return;
@@ -4637,15 +4429,16 @@ export function PianoLab() {
       document.removeEventListener("visibilitychange", flushWhenHidden);
       flushPianoSession();
     };
-  }, []);
+  }, [kiosk]);
 
   useEffect(() => {
+    if (kiosk) return;
     const hydrationTask = window.setTimeout(() => {
       setPhraseCharacterObservations(parsePhraseCharacterObservations(window.localStorage.getItem(PHRASE_CHARACTER_STORAGE_KEY)));
       setCharacterStorageReady(true);
     }, 0);
     return () => window.clearTimeout(hydrationTask);
-  }, []);
+  }, [kiosk]);
 
   useEffect(() => {
     if (!characterStorageReady) return;
@@ -4819,7 +4612,7 @@ export function PianoLab() {
   const articulationEvidence = useMemo(() => focusLens === "motion"
     ? articulationTimeline(phraseEvents, nowMs || phraseEvents.at(-1)?.onsetMs || 0)
     : [], [focusLens, nowMs, phraseEvents]);
-  const motifTransformations = useMemo(() => skipHiddenAnalysis ? [] : detectMotifTransformations(phraseEvents, 3), [skipHiddenAnalysis, phraseEvents]);
+  const motifTransformations = useMemo(() => skipHiddenAnalysis || kiosk ? [] : detectMotifTransformations(phraseEvents, 3), [kiosk, skipHiddenAnalysis, phraseEvents]);
   const immersionHistoryEvents = useMemo(() => skipHiddenAnalysis ? [] : immersionHistory(phraseEvents), [phraseEvents, skipHiddenAnalysis]);
   const immersionMotifs = useMemo(() => skipHiddenAnalysis ? [] : detectMotifTransformations(immersionHistoryEvents, 3), [immersionHistoryEvents, skipHiddenAnalysis]);
   const motifEchoAttempt = useMemo(() => motifEchoSession
@@ -5058,7 +4851,7 @@ export function PianoLab() {
   const clearAll = () => {
     cancelEventPublication();
     pendingAttackRef.current = null;
-    try { window.sessionStorage.removeItem(ECHO_KEY_LESSON_STORAGE_KEY); } catch { /* EchoKey still resets in memory when session storage is unavailable. */ }
+    try { if (!kiosk) window.sessionStorage.removeItem(ECHO_KEY_LESSON_STORAGE_KEY); } catch { /* EchoKey still resets in memory when session storage is unavailable. */ }
     doCaptureArmedRef.current = false;
     setDoCaptureArmed(false);
     frameLearningAnchorIdRef.current = null;
@@ -5144,6 +4937,7 @@ export function PianoLab() {
     setLockedScaleId(candidate.scale.id);
     setLockedDoMidi(nearestMidiForPitchClass(candidate.rootPitchClass, 60));
     setFrameMode("locked");
+    if (kiosk) return;
     const url = new URL(window.location.href);
     url.searchParams.set("pianoDo", String(candidate.rootPitchClass));
     url.searchParams.set("pianoScale", candidate.scale.id);
@@ -5184,11 +4978,12 @@ export function PianoLab() {
       setLandmarkStepIndex(0);
       landmarkLastMatchIdRef.current = phraseEvents.at(-1)?.id ?? 0;
     }
+    if (kiosk) return;
     const url = new URL(window.location.href);
     url.searchParams.set("pianoDo", String(pitchClass));
     url.searchParams.set("pianoScale", scale.id);
     window.history.replaceState(null, "", url);
-  }, [doMidi, focusLens, landmarkPath.id, phraseEvents, scale.id]);
+  }, [doMidi, focusLens, kiosk, landmarkPath.id, phraseEvents, scale.id]);
 
   const applyCapturedDo = useCallback((pitchClass: number) => {
     setScaleFingerprintSession(null);
@@ -5222,6 +5017,7 @@ export function PianoLab() {
     setResolutionTarget(null);
     setResolutionForkSet(null);
     setFrameMode("discover");
+    if (kiosk) return;
     const url = new URL(window.location.href);
     url.searchParams.delete("pianoDo");
     url.searchParams.delete("pianoScale");
@@ -5239,12 +5035,14 @@ export function PianoLab() {
       setLockedScaleId(scale.id);
       setLockedDoMidi(doMidi);
       setFrameMode("locked");
+      if (kiosk) return;
       const url = new URL(window.location.href);
       url.searchParams.set("pianoDo", String(pitchClassFromMidi(doMidi)));
       url.searchParams.set("pianoScale", scale.id);
       window.history.replaceState(null, "", url);
     } else {
       setFrameMode("discover");
+      if (kiosk) return;
       const url = new URL(window.location.href);
       url.searchParams.delete("pianoDo");
       url.searchParams.delete("pianoScale");
@@ -5509,6 +5307,25 @@ export function PianoLab() {
 
   const selectFocusLens = (lens: FocusLens) => {
     if (isPitchTrainerFocus && lens !== focusLens) stopTrainerTone();
+    if (kiosk) {
+      // Only these four tools are accessible in the kiosk. Keep the input
+      // port and monotonic event IDs, but never analyze a 4096-note score
+      // history with the short-window live tools.
+      if (!KIOSK_TOOLS.some((id) => id === lens) || lens === focusLens) return;
+      doCaptureArmedRef.current = false;
+      setDoCaptureArmed(false);
+      if (isEarSearchFocus || isEarSearchLens(lens) || isPitchTrainerFocus || lens === "absolute-pitch") {
+        cancelEventPublication();
+        pendingAttackRef.current = null;
+        eventsRef.current = [];
+        phraseEventsRef.current = [];
+        setEvents([]);
+        setPhraseEvents([]);
+        setFocusedId(null);
+      }
+      setFocusLens(lens);
+      return;
+    }
     if (lens !== "explore") setPhraseCompareSession(null);
     if (lens === "paths") {
       setScaleWalkSession(null);
@@ -6033,11 +5850,30 @@ export function PianoLab() {
   const activeFocusDefinition = FOCUS_LENSES.find((lens) => lens.id === normalizeFocusLens(focusLens))
     ?? FOCUS_LENSES.find((lens) => lens.id === "explore")!;
 
+  const practiceSettings = <>
+              {!isPitchTrainerFocus && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <label htmlFor="hud-chord-window"><span>Chord grouping</span><select id="hud-chord-window" value={chordWindowMs} onChange={(event) => { setChordWindowMs(Number(event.target.value)); setMembershipCorrections({}); setSelectedChordId(null); }}><option value={80}>Together · 80 ms</option><option value={160}>Natural · 160 ms</option><option value={320}>Rolled · 320 ms</option></select><small>Total maximum span · {chordWindowMs * 2} ms</small></label> : null}
+              {!isPitchTrainerFocus && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <button type="button" disabled={focusLens === "paths" || Boolean(phraseCompareSession)} aria-pressed={frameMode === "locked"} onClick={toggleFrameMode}>{phraseCompareSession ? "Frame fixed for A/B" : focusLens === "paths" ? "Frame fixed for path" : frameMode === "locked" ? "Unlock frame" : "Lock frame"}</button> : null}
+              <label className="piano-convention-toggle"><input type="checkbox" checked={showConventions} onChange={(event) => setShowConventions(event.target.checked)} /><span>{isEarSearchFocus ? "Names in exact reveal" : "Theory names"}</span></label>
+              {!isEarSearchFocus ? <button type="button" onClick={clearAll}>Clear piano history</button> : null}
+  </>;
+
   return (
     <section
       className={`advanced-lab piano-lab piano-hud${focusLens === "score-flow" ? " is-score-flow" : isEarSearchFocus ? " is-ear-search" : focusLens === "scale-quality" ? " is-scale-quality" : ""}`}
       aria-labelledby="piano-workspace-title"
     >
+      {kiosk ? <KioskToolbar active={focusLens} tools={KIOSK_LENSES} onSelect={selectFocusLens}
+        midi={midi} paused={frozen} onToggleCapture={frozen ? resumeTrace : pauseTrace}>
+        {practiceSettings}
+        {focusLens === "interval-glow" && <>
+          <label>Scale
+            <select value={scale.id} onChange={(event) => selectScaleRoute(event.target.value as PianoScale["id"])}>
+              {PIANO_SCALES.map((item) => <option key={item.id} value={item.id}>{showConventions ? item.conventionalName : item.name}</option>)}
+            </select>
+          </label>
+          <button type="button" aria-pressed={doCaptureArmed} onClick={toggleDoCapture}>{doCaptureArmed ? "Cancel · waiting for Do" : "Set Do from next note"}</button>
+        </>}
+      </KioskToolbar> : <>
       <header className="piano-workspace-header">
         <div className="piano-workspace-identity">
           <p className="section-kicker">Piano workspace</p>
@@ -6052,30 +5888,28 @@ export function PianoLab() {
             <summary>Settings</summary>
             <div className="piano-workspace-settings-panel">
               <p>{displayedMidiStatus}</p>
-              {!isPitchTrainerFocus && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <label htmlFor="hud-chord-window"><span>Chord grouping</span><select id="hud-chord-window" value={chordWindowMs} onChange={(event) => { setChordWindowMs(Number(event.target.value)); setMembershipCorrections({}); setSelectedChordId(null); }}><option value={80}>Together · 80 ms</option><option value={160}>Natural · 160 ms</option><option value={320}>Rolled · 320 ms</option></select><small>Total maximum span · {chordWindowMs * 2} ms</small></label> : null}
-              {!isPitchTrainerFocus && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <button type="button" disabled={focusLens === "paths" || Boolean(phraseCompareSession)} aria-pressed={frameMode === "locked"} onClick={toggleFrameMode}>{phraseCompareSession ? "Frame fixed for A/B" : focusLens === "paths" ? "Frame fixed for path" : frameMode === "locked" ? "Unlock frame" : "Lock frame"}</button> : null}
-              <label className="piano-convention-toggle"><input type="checkbox" checked={showConventions} onChange={(event) => setShowConventions(event.target.checked)} /><span>{isEarSearchFocus ? "Names in exact reveal" : "Theory names"}</span></label>
-              {!isEarSearchFocus ? <button type="button" onClick={clearAll}>Clear piano history</button> : null}
+              {practiceSettings}
             </div>
           </details>
         </div>
       </header>
 
       <PianoFocusNavigation focusLens={focusLens} onSelect={selectFocusLens} />
+      </>}
       <h2 className="sr-only">{activeFocusDefinition.label}</h2>
 
-      {!isPitchTrainerFocus && focusLens !== "immersion" && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <div className="piano-hud-statebar" aria-label="Current Piano frame">
+      {!kiosk && !isPitchTrainerFocus && focusLens !== "immersion" && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <div className="piano-hud-statebar" aria-label="Current Piano frame">
           <span className={frameMode === "locked" ? "is-locked" : ""}>{frameMode === "locked" ? "Locked frame" : "Discovering frame"}</span>
           <strong>Do reference · {formatHz(frequencyFromMidi(doMidi))}{showConventions ? ` · ${conventionalPitchName(doMidi, framePitchPreference)}` : ""}</strong>
           <small>{latestSnapshot?.evidenceLabel ?? "Play four distinct positions before the frame can move."}</small>
           <em>{frozen ? "Capture paused" : isShortHudFocus ? `${immersionHistoryEvents.length}/${IMMERSION_HISTORY_ATTACKS} attacks` : `${phraseEvents.length} attacks`}</em>
       </div> : null}
 
-      {!isPitchTrainerFocus && focusLens !== "immersion" && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <RouteSelector scale={scale} doMidi={doMidi} frameMode={frameMode} showConventions={showConventions} doCaptureArmed={doCaptureArmed} onSelect={selectScaleRoute} onToggleDoCapture={toggleDoCapture} /> : null}
+      {!kiosk && !isPitchTrainerFocus && focusLens !== "immersion" && focusLens !== "echo-key" && focusLens !== "score-flow" && !isEarSearchFocus && focusLens !== "scale-quality" ? <RouteSelector scale={scale} doMidi={doMidi} frameMode={frameMode} showConventions={showConventions} doCaptureArmed={doCaptureArmed} onSelect={selectScaleRoute} onToggleDoCapture={toggleDoCapture} /> : null}
 
       {!isShortHudFocus ? <SoundModelDisclosure value={soundModelId} onChange={setSoundModelId} /> : null}
 
-      {isAbsolutePitchFocus ? <PianoAbsolutePitchHud onPlayTone={playTrainerTone} onStopTone={stopTrainerTone} /> : null}
+      {isAbsolutePitchFocus ? <PianoAbsolutePitchHud onPlayTone={playTrainerTone} onStopTone={stopTrainerTone} kiosk={kiosk} /> : null}
 
       {isAnchorDrillFocus ? <PianoAnchorDrillHud
         events={phraseEvents}
@@ -6155,8 +5989,10 @@ export function PianoLab() {
         onPitchAttack={showPitchAttacks}
       /> : null}
 
-      {isEarSearchFocus ? <PianoEarSearchHud
-        key={focusLens}
+      {kiosk || isEarSearchFocus ? <PianoEarSearchHud
+        key={kiosk ? "kiosk" : focusLens}
+        kiosk={kiosk}
+        inactive={!isEarSearchFocus}
         events={phraseEvents}
         activeNotes={activeNoteNumbers}
         chordWindowMs={chordWindowMs}
@@ -6230,7 +6066,7 @@ export function PianoLab() {
 
       {focusLens === "chords" && chordFocusMode === "cause" ? <ControlledSonorityField session={controlledSonoritySession} activeNotes={activeNoteNumbers} doMidi={doMidi} scale={scale} soundModelId={soundModelId} showConventions={showConventions} onChooseRecipe={beginControlledSonority} onCaptureCurrent={captureCurrentSonority} onReplaceBaseline={replaceControlledSonorityBaseline} onRestart={restartControlledSonority} onEnd={() => setControlledSonoritySession(null)} /> : null}
 
-      {focusLens === "scale-quality" || isPitchTrainerFocus ? null : isShortHudFocus ? <details className="piano-immersion-keyboard">
+      {kiosk || focusLens === "scale-quality" || isPitchTrainerFocus ? null : isShortHudFocus ? <details className="piano-immersion-keyboard">
         <summary><span>{focusLens === "echo-key" || isEarSearchFocus ? "Open the blank silent hand horizon" : "Open the silent hand horizon"}</span><small>{focusLens === "echo-key" ? "Optional on-screen input without MIDI. Positions stay visually blank; screen readers receive only left-to-right physical position. Each activation records one momentary melodic attack, so repeated keys need no extra release click. Nothing here makes sound." : isEarSearchFocus ? `Optional blank-position input without MIDI. Each activation is one momentary probe; Sound Finder may say higher, lower, nearer, wider, or narrower, but does not name the target until Reveal.${focusLens === "ear-search-hands" ? " The upper/lower cue comes from the score, not from this screen key or an inferred hand." : ""} Nothing here makes sound.` : focusLens === "score-flow" ? "Optional on-screen input for score testing without MIDI. Each activation records one momentary attack, including repeated notes; Score Flow compares it with the imported notation. Nothing here makes sound." : "Optional on-screen keys for testing without MIDI. Tap once to hold, again to release; repeated attacks need a release between them. Nothing here makes sound."}</small></summary>
         {isEarSearchFocus ? <div className="piano-screen-range" role="group" aria-label="Choose the on-screen octave range">
           <div><span>On-screen range</span><strong role="status" aria-live="polite">{pianoScreenRangeLabel(earSearchScreenWindow.octavesFromCenter)}</strong><small>Only the screen keys move. MIDI and your search stay unchanged.</small></div>

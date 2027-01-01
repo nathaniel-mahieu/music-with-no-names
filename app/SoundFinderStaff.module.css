@@ -1,0 +1,39 @@
+.staff {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: #8fa6bf;
+  pointer-events: none;
+}
+
+.lines > * {
+  stroke: currentColor;
+  stroke-opacity: .56;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.lines .guide {
+  stroke: #85ead7;
+  stroke-opacity: .32;
+  stroke-dasharray: 2 5;
+}
+
+.clefs { fill: #edece4; }
+.ledger { stroke: #d9e0ec; stroke-width: .16; }
+.head { filter: drop-shadow(0 0 1.2px currentColor); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .attack { animation: strike 340ms ease-out; }
+  @keyframes strike {
+    from { filter: brightness(1.6); }
+    to { filter: brightness(1); }
+  }
+}
+
+@media (forced-colors: active) {
+  .staff { color: CanvasText; }
+  .clefs, .attack ellipse, .attack path { fill: CanvasText; }
+  .attack line, .attack path { stroke: CanvasText; }
+  .head { filter: none; }
+}

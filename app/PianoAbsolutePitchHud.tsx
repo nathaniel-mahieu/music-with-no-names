@@ -40,6 +40,7 @@ type ColdRecord = {
 };
 
 type PianoAbsolutePitchHudProps = {
+  kiosk?: boolean;
   onPlayTone: (midi: number, soundModelId: PianoSoundModelId, revealPitchColor: boolean) => Promise<boolean>;
   onStopTone: () => void;
 };
@@ -161,7 +162,7 @@ function ColorWheel({ selected, octave, onPlay }: { selected: number; octave: nu
   </div>;
 }
 
-export function PianoAbsolutePitchHud({ onPlayTone, onStopTone }: PianoAbsolutePitchHudProps) {
+export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAbsolutePitchHudProps) {
   const [mode, setMode] = useState<Mode>("cold");
   const [anchorChoice, setAnchorChoice] = useState<number | null>(null);
   const [sessionLevels, setSessionLevels] = useState<Record<number, number>>({});
@@ -374,7 +375,7 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone }: PianoAbsoluteP
             {PIANO_SOUND_MODELS.filter(({ id }) => id !== ABSOLUTE_PITCH_TRANSFER_SOUND).map(({ id, shortLabel }) => <option key={id} value={id}>{shortLabel}</option>)}
           </select>
         </label>
-        <a href="?lab=technical#technical-pitch-associations">Pitch associations in the Technical Appendix</a>
+        {!kiosk && <a href="?lab=technical#technical-pitch-associations">Pitch associations in the Technical Appendix</a>}
       </section>
       <ColorWheel selected={exploreNote} octave={exploreOctave} onPlay={(pitchClass) => hearExploreNote(pitchClass, exploreOctave)} />
     </div> : null}

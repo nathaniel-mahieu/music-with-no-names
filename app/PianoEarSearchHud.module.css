@@ -1,4 +1,4 @@
-.shell {
+.shell, .palette {
   --ear-ink: #f5f2e9;
   --ear-muted: #aaaebe;
   --ear-line: rgba(197, 209, 232, .16);
@@ -9,6 +9,9 @@
   --ear-rose: #ff91aa;
   --ear-upper: #86cfff;
   --ear-lower: #ffae82;
+}
+
+.shell {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -232,9 +235,79 @@
   background: rgba(98, 32, 53, .65) !important;
 }
 
+.demoHeader,
+.statusActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demoHeader {
+  padding: 14px 16px;
+  scroll-margin-top: 12px;
+  border-bottom: 1px solid var(--ear-line);
+}
+
+.demoHeader .identity {
+  flex: 1 1 200px;
+}
+
+.demoHeader button,
+.shell .demoButton {
+  padding: 0 15px;
+  font-size: .8rem;
+  font-weight: 800;
+}
+
+.shell .demoButton {
+  color: var(--ear-teal);
+  border-color: rgba(114, 230, 209, .55);
+  background: linear-gradient(120deg, rgba(30, 109, 100, .48), rgba(45, 65, 114, .54));
+}
+
+.focusLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--ear-blue);
+  border: 1px solid rgba(122, 184, 255, .36);
+  border-radius: 12px;
+  font-size: .8rem;
+  font-weight: 750;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.focusLink:hover { background: rgba(122, 184, 255, .12); }
+
+.demoButton::before {
+  content: "";
+  display: inline-block;
+  margin-right: 9px;
+  border-block: 5px solid transparent;
+  border-left: 8px solid currentColor;
+}
+
+.shell[data-demo] .memoryChipButton i {
+  width: 28px;
+  height: 28px;
+  font-size: .8rem;
+}
+
+.shell[data-demo] .memoryChipButton {
+  min-height: 44px;
+}
+
+.shell[data-demo] .centralInstruction p {
+  color: var(--ear-ink);
+  font-size: .8rem;
+}
+
 .statusStrip {
   display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
+  grid-template-columns: 14px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 48px;
@@ -260,7 +333,7 @@
 .statusStrip[data-gathering="true"] .phaseLamp { border-color: var(--ear-teal); background: var(--ear-teal); box-shadow: 0 0 15px rgba(114, 230, 209, .45); }
 .phase_complete { border-color: var(--ear-teal); background: var(--ear-teal); box-shadow: 0 0 18px rgba(114, 230, 209, .8); }
 .phase_paused { border-color: var(--ear-muted); background: transparent; box-shadow: none; }
-.statusStrip.isCapturePaused { grid-template-columns: 14px minmax(0, 1fr) auto; background: rgba(72, 54, 24, .32); }
+.statusStrip.isCapturePaused { background: rgba(72, 54, 24, .32); }
 .resumeHintsButton { min-height: 44px; padding: 0 12px; color: var(--ear-gold) !important; border-color: rgba(255, 209, 122, .5) !important; }
 .phase_waiting-release,
 .phase_unavailable { border-color: var(--ear-rose); background: var(--ear-rose); }
@@ -1230,8 +1303,7 @@
   .transport > button { flex: 1; }
   .chunkStepper { flex: 1 1 180px; }
   .statusStrip { grid-template-columns: 12px minmax(0, 1fr); }
-  .statusStrip.isCapturePaused { grid-template-columns: 12px minmax(0, 1fr); }
-  .resumeHintsButton { grid-column: 2; justify-self: start; }
+  .statusActions { grid-column: 2; }
   .stage { display: block; height: auto; min-height: 0; }
   .memoryRail,
   .probeDock { display: block; overflow: visible; border: 0; border-bottom: 1px solid var(--ear-line); }
@@ -1256,11 +1328,24 @@
   .revealDrawer { position: fixed; inset: 12px; }
   .revealMap { grid-template-columns: 1fr; }
   .revealMap > p { grid-column: auto; }
-  .importPanel { grid-template-columns: 1fr; text-align: center; }
-  .importOrbit { justify-self: center; }
+  .importPanel { grid-template-columns: 1fr; min-height: 0; padding: 12px 24px 24px; }
+  .importOrbit { display: none; }
+  .shell[data-demo] .memoryRail { padding-block: 8px; }
+  .shell[data-demo] .memoryRail ol { margin: 4px 0 0; }
+  .shell[data-demo] .memoryRail small,
+  .shell[data-demo] .memoryFooter { display: none; }
+  .shell[data-demo] .centralInstruction { gap: 4px; }
 }
 
 @media (max-width: 620px) {
+  .shell[data-demo] .compassField { min-height: 375px; }
+  .shell[data-demo] .compass { grid-template-columns: 1fr 64px 1fr; padding: 8px 4px; }
+  .shell[data-demo] .soundCore { width: 62px; }
+  .shell[data-demo] .soundCore b { font-size: .5rem; }
+  .shell[data-demo] .compass article { overflow-wrap: anywhere; padding: 8px 4px; }
+  .shell[data-demo] .compass article > span { flex-wrap: wrap; }
+  .shell[data-demo] .compass article small { display: none; }
+  .shell[data-demo] .centralInstruction { margin-inline: 8px; }
   .twoHandControls { grid-template-columns: 1fr; }
   .handCue { grid-template-columns: minmax(0, .78fr) minmax(148px, 1.3fr) minmax(0, .78fr); }
   .handLane { padding-inline: 6px; }
@@ -1302,4 +1387,151 @@
   .handTotals > span { border-color: CanvasText; background: Canvas; }
   .handLane[data-active="true"],
   .handCueCore > i { color: Highlight; border-color: Highlight; background: Canvas; }
+}
+
+/* The tablet kiosk has its own navigation above the full Sound Finder. */
+@media (min-width: 640px) {
+  :global([data-piano-kiosk]) .shell[data-phase] {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: min-content;
+  }
+
+  :global([data-piano-kiosk]) .commandDeck {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 6px 14px;
+    padding: 8px 12px;
+  }
+  :global([data-piano-kiosk]) .commandDeck .identity { grid-row: 1 / 3; }
+  :global([data-piano-kiosk]) .identity p { white-space: normal; line-height: 1.35; }
+  :global([data-piano-kiosk]) .identity .scoreUpload { font-size: .76rem; }
+  :global([data-piano-kiosk]) .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :global([data-piano-kiosk]) .twoHandControls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :global([data-piano-kiosk]) .controls label,
+  :global([data-piano-kiosk]) .footerDeck label { font-size: .67rem; }
+  :global([data-piano-kiosk]) .controls select,
+  :global([data-piano-kiosk]) .footerDeck select,
+  :global([data-piano-kiosk]) .chunkStepper select { padding-inline: 6px; font-size: .8rem; }
+  :global([data-piano-kiosk]) .transport { grid-column: 2; gap: 8px; }
+  :global([data-piano-kiosk]) .chunkStepper { flex: 1; grid-template-columns: 44px minmax(0, 1fr) 44px; }
+  :global([data-piano-kiosk]) .transport > button,
+  :global([data-piano-kiosk]) .revealButton { padding-inline: 12px; font-size: .875rem; }
+  :global([data-piano-kiosk]) .demoHeader { scroll-margin-top: 80px; }
+  :global([data-piano-kiosk]) .statusStrip { grid-template-columns: 14px minmax(0, 1fr) auto; padding: 4px 12px; }
+  :global([data-piano-kiosk]) .statusActions { grid-column: 3; }
+  :global([data-piano-kiosk]) .statusStrip small { white-space: normal; line-height: 1.3; }
+
+  :global([data-piano-kiosk]) .stage {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, .95fr) minmax(0, 3fr) minmax(0, 1fr);
+    height: auto;
+    min-height: min-content;
+  }
+  /* Keep long attack sequences scrollable without stretching the compass. */
+  :global([data-piano-kiosk]) .memoryRail,
+  :global([data-piano-kiosk]) .probeDock {
+    contain: size;
+    display: grid;
+    grid-template-rows: auto minmax(54px, 1fr) auto;
+    gap: 6px;
+    overflow: auto;
+    padding: 10px;
+  }
+  :global([data-piano-kiosk]) .memoryRail.memoryRailDense ol {
+    position: relative;
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+    align-content: safe center;
+    gap: 3px;
+    overflow: auto;
+    margin: 0;
+  }
+  :global([data-piano-kiosk]) .memoryRail .memoryChipButton { min-height: 44px; }
+  :global([data-piano-kiosk]) .memoryRail li i { width: 28px; height: 28px; font-size: .8rem; }
+  :global([data-piano-kiosk]) .memoryRail small,
+  :global([data-piano-kiosk]) .probeDock small,
+  :global([data-piano-kiosk]) .probeRules p,
+  :global([data-piano-kiosk]) .footerDeck > div span,
+  :global([data-piano-kiosk]) .inputReceipt,
+  :global([data-piano-kiosk]) .statusStrip small,
+  :global([data-piano-kiosk]) .centralInstruction p { font-size: .74rem; }
+  :global([data-piano-kiosk]) .compassField { grid-template-rows: 26px 1fr auto; min-height: min-content; }
+  :global([data-piano-kiosk]) .twoHandCompassField { grid-template-rows: 26px auto 1fr auto; }
+  :global([data-piano-kiosk]) .compass {
+    grid-template-columns: minmax(0, 1fr) clamp(100px, 11vw, 150px) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    min-height: min-content;
+    padding: 8px 10px;
+  }
+  :global([data-piano-kiosk]) .soundCore { width: 90%; }
+  :global([data-piano-kiosk]) .compass article { gap: 4px; padding: 8px; }
+  :global([data-piano-kiosk]) .compass article > span { font-size: .67rem; line-height: 1.2; }
+  :global([data-piano-kiosk]) .compass article strong { font-size: clamp(1rem, 1.45vw, 1.23rem); }
+  :global([data-piano-kiosk]) .compass article small { max-width: none; font-size: .76rem; line-height: 1.3; }
+  :global([data-piano-kiosk]) .centralInstruction {
+    grid-template-columns: fit-content(35%) minmax(0, 1fr);
+    gap: 8px;
+    margin: 0 10px 8px;
+    padding: 6px 10px;
+  }
+  :global([data-piano-kiosk]) .centralInstruction strong { white-space: normal; }
+  :global([data-piano-kiosk]) .footerDeck {
+    grid-template-columns: minmax(0, 1fr) minmax(145px, .55fr) minmax(115px, .45fr) auto auto;
+    gap: 10px;
+    padding: 6px 12px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 710px) {
+  :global([data-piano-kiosk]) .commandDeck { padding-block: 5px; }
+  :global([data-piano-kiosk]) .compass { padding: 4px 6px; }
+  :global([data-piano-kiosk]) .compass article { padding: 4px 8px; gap: 2px; }
+  :global([data-piano-kiosk]) .compass .cueGlyph { font-size: 1.24rem; }
+}
+
+@media (min-width: 640px) and (max-width: 900px) {
+  :global([data-piano-kiosk]) .commandDeck { grid-template-columns: minmax(0, 1fr); }
+  :global([data-piano-kiosk]) .commandDeck .identity { grid-row: auto; }
+  :global([data-piano-kiosk]) .commandDeck .identity > :is(span, h3) { grid-column: 1; }
+  :global([data-piano-kiosk]) .commandDeck .scoreUpload { grid-row: 1 / 4; }
+  :global([data-piano-kiosk]) .transport { grid-column: 1; }
+  :global([data-piano-kiosk]) .transport > button { flex: none; }
+  :global([data-piano-kiosk]) .stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(min-content, 1.55fr) minmax(185px, 1fr);
+  }
+  :global([data-piano-kiosk]) .compassField { grid-column: 1 / -1; grid-row: 1; }
+  :global([data-piano-kiosk]) .memoryRail { border-right: 1px solid var(--ear-line); }
+  :global([data-piano-kiosk]) .shell[data-demo] .memoryRail small { display: block; }
+  :global([data-piano-kiosk]) .shell[data-demo] .memoryFooter { display: grid; }
+  :global([data-piano-kiosk]) .probeDock ol { margin: 0; }
+  :global([data-piano-kiosk]) .footerDeck { grid-template-columns: 1fr 1fr auto auto; }
+  :global([data-piano-kiosk]) .footerDeck > div { display: none; }
+}
+
+/* Keep the exact map above the sticky toolbar while its dialog is open. */
+:global([data-piano-kiosk]) .shell:has(.revealDrawer) { z-index: 30; }
+@media (min-width: 901px) and (max-height: 660px) {
+  :global([data-piano-kiosk]) .compass article { padding-block: 2px; }
+  :global([data-piano-kiosk]) .compass article small { line-height: 1.2; }
+  :global([data-piano-kiosk]) .centralInstruction { margin-bottom: 4px; padding-block: 4px; }
+}
+
+@media (min-width: 901px) and (max-height: 624px) {
+  /* The same phase is already shown above the compass. */
+  :global([data-piano-kiosk]) .centralInstruction { grid-template-columns: 1fr; }
+  :global([data-piano-kiosk]) .centralInstruction strong { display: none; }
+  :global([data-piano-kiosk]) .compass { padding-block: 0; }
+  :global([data-piano-kiosk]) .compass article { padding: 2px 6px; }
+  :global([data-piano-kiosk]) .compass article > span { font-size: .63rem; }
+  :global([data-piano-kiosk]) .memoryFooter small { display: none; }
+  :global([data-piano-kiosk]) .footerDeck { padding-block: 3px; }
+}
+@media (min-width: 640px) and (max-width: 720px) {
+  :global([data-piano-kiosk]) .controls select,
+  :global([data-piano-kiosk]) .footerDeck select { font-size: .75rem; }
+  :global([data-piano-kiosk]) .transport > button { padding-inline: 8px; }
+  :global([data-piano-kiosk]) .compass article { padding-block: 4px; }
 }

@@ -1,0 +1,131 @@
+[data-piano-kiosk] {
+  min-height: 100dvh;
+  padding: 0 10px 8px;
+}
+
+[data-piano-kiosk] .piano-hud {
+  border: 0;
+  background: transparent;
+}
+
+[data-piano-kiosk] .piano-hud.is-ear-search {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - 8px);
+}
+
+[data-piano-kiosk] :is(button, select, summary, label) {
+  touch-action: manipulation;
+}
+
+.kiosk-toolbar,
+.kiosk-toolbar nav,
+.kiosk-actions,
+.kiosk-settings header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kiosk-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  justify-content: space-between;
+  padding-block: 7px;
+  background: var(--background);
+}
+
+.kiosk-toolbar :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary),
+.kiosk-settings :is(button, select) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  min-width: 46px;
+  gap: 6px;
+  padding: 0 clamp(9px, 1vw, 16px);
+  font-size: .85rem;
+  font-weight: 500;
+  color: #d7dfea;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.kiosk-toolbar nav button {
+  background: transparent;
+  border-color: transparent;
+  font-size: clamp(.88rem, 1.19vw, 1.04rem);
+  font-weight: 600;
+}
+
+.kiosk-toolbar nav button[aria-current],
+.kiosk-settings header button {
+  background: #a6e6df;
+  color: #0a2026;
+}
+
+.kiosk-actions .kiosk-midi i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--piano-gold);
+}
+
+.kiosk-actions .kiosk-midi[data-connected="true"] i { background: var(--positive); }
+.kiosk-toolbar :is(button[aria-pressed="true"], button:active, summary:active) { border-color: var(--piano-blue); }
+.kiosk-toolbar :disabled { opacity: .65; cursor: default; }
+
+.kiosk-settings {
+  width: min(480px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 20px;
+  color: var(--foreground);
+  color-scheme: dark;
+  background: var(--surface-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+}
+
+.kiosk-settings[open] { display: grid; gap: 12px; }
+.kiosk-settings::backdrop { background: rgb(2 5 11 / .78); }
+.kiosk-settings header { justify-content: space-between; }
+.kiosk-settings h2 { font-size: 1.2rem; font-weight: 600; }
+.kiosk-settings :is(button, select, label) { font-size: .95rem; }
+.kiosk-settings :is(p, small) { display: block; color: #aebacb; font-size: .84rem; }
+.kiosk-settings label { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.kiosk-settings label > span { flex: 1; }
+.kiosk-settings label:has(input) { padding: 8px; border-top: 1px solid var(--line); }
+.kiosk-settings input { width: 23px; height: 23px; accent-color: var(--piano-blue); }
+.kiosk-settings select { max-width: 100%; flex: 1 1 55%; }
+
+@media (max-width: 1100px) {
+  .kiosk-actions > button > span { display: none; }
+  .kiosk-toolbar :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary) { padding-inline: 8px; }
+}
+
+@media (max-width: 900px) {
+  .kiosk-toolbar { flex-wrap: wrap; justify-content: center; }
+  .kiosk-toolbar nav { flex: 1 0 100%; justify-content: center; }
+  .kiosk-toolbar nav button { flex: 1; max-width: 190px; }
+  .kiosk-actions > button > span { display: inline; }
+}
+
+@media (min-width: 700px) and (max-width: 900px) {
+  .kiosk-toolbar:has(nav button:only-child) { justify-content: space-between; }
+  .kiosk-toolbar nav:has(button:only-child) { flex-basis: auto; flex-grow: 0; }
+}
+
+@media (max-width: 560px) {
+  .kiosk-toolbar nav { display: grid; grid-template-columns: 1fr 1fr; }
+  .kiosk-toolbar nav button { max-width: none; }
+  .kiosk-actions { flex-wrap: wrap; justify-content: center; }
+  .kiosk-actions > button > span { display: none; }
+  .kiosk-actions details > div { position: fixed; inset: 115px 10px auto auto; max-height: 65dvh; }
+}

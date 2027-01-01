@@ -258,6 +258,23 @@
   color: #ffd4bb !important;
 }
 
+/* Keep the wheel's note spacing while enlarging the separate touch controls. */
+:global([data-piano-kiosk]) .shell {
+  --pitch-gap: clamp(16px, 2.25vw, 28px);
+  min-width: 0;
+}
+
+:global([data-piano-kiosk]) .shell :is(button:not(.wheelNote), select) {
+  min-height: 48px;
+  min-width: 52px;
+  max-width: 100%;
+  touch-action: manipulation;
+}
+
+:global([data-piano-kiosk]) .shell :is(.guesses, .roundControls, .control, .octaves) {
+  max-width: 100%;
+}
+
 @media (max-width: 700px) {
   .stage { grid-template-columns: minmax(0, 1fr); }
 }

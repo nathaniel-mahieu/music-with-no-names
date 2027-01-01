@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -21,5 +22,19 @@ async function rewriteAssetPaths(directory) {
   }
 }
 
+async function prepareKioskWorker() {
+  const directory = join(outputDirectory, "sound-finder", "kiosk");
+  const html = await readFile(join(directory, "index.html"), "utf8");
+  // Vinext modulepreloads the route's dependency graph in its exported HTML.
+  const assets = [...new Set(html.match(/\/music-with-no-names\/assets\/[\w.-]+\.(?:js|css)\b/g))];
+  if (!assets.some((path) => path.endsWith(".js")) || !assets.some((path) => path.endsWith(".css"))) {
+    throw new Error("Missing Sound Finder kiosk scripts or styles in the Pages export.");
+  }
+  const revision = createHash("sha256").update(html).digest("base64");
+  const worker = await readFile(new URL("./kiosk-worker.js", import.meta.url), "utf8");
+  await writeFile(join(directory, "sw.js"), `self.kioskBuild = ${JSON.stringify({ revision, assets })};\n${worker}`);
+}
+
 await rewriteAssetPaths(outputDirectory);
+await prepareKioskWorker();
 await writeFile(join(outputDirectory, ".nojekyll"), "");

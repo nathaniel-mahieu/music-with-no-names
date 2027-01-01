@@ -18,8 +18,8 @@ test("Sound Finder starts with Full texture and a one-bar window while retaining
   const source = await readHud();
   assert.match(source, /useState<EarSearchTimeSpan>\("one-bar"\)/,
     "both Sound Finder modes should start with a one-bar listening window");
-  assert.match(source, /useState<EarSearchVoice>\("full"\)/,
-    "both Sound Finder modes should require the full selected-staff texture by default");
+  assert.match(source, /useState<EarSearchVoice>\(isStandalone && !isDemo \? "upper" : "full"\)/,
+    "only the dedicated touch view starts with the top note. The full HUD and demo keep full texture");
   for (const value of ["half-bar", "one-bar", "two-bars", "upper", "bass", "staff-anchors", "full"]) {
     assert.match(source, new RegExp(`<option value="${value}">`),
       `the ${value} choice must remain available after changing the defaults`);

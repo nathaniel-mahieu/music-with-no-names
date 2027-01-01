@@ -5,8 +5,8 @@ const githubPagesBasePath = "/music-with-no-names";
 
 const nextConfig: NextConfig = {
   output: isGitHubPages ? "export" : undefined,
-  // Vinext's static prerenderer requests `/`; assetPrefix is sufficient because
-  // this app has one route and all lab navigation happens client-side.
+  // Vinext prerenders from /. Page links stay relative so the exported
+  // home and Sound Finder pages can also run under the project prefix.
   basePath: "",
   assetPrefix: isGitHubPages ? githubPagesBasePath : "",
   trailingSlash: isGitHubPages,

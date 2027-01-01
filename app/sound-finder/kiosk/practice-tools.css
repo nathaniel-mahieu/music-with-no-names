@@ -1,0 +1,69 @@
+/* Leave the instruments' drawing coordinates and animation layers intact. */
+[data-piano-kiosk] .piano-immersion :is(button, select, input),
+[data-piano-kiosk] .interval-glow-reading-key select {
+  min-height: 46px;
+  touch-action: manipulation;
+}
+
+[data-piano-kiosk] .piano-immersion-meter-controls :is(input, select, button),
+[data-piano-kiosk] .interval-glow-reading-key select {
+  max-width: 100%;
+  font-size: .85rem;
+}
+
+[data-piano-kiosk] .piano-immersion-cue,
+[data-piano-kiosk] .piano-immersion-reference-body,
+[data-piano-kiosk] .interval-glow-reading-key > label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-piano-kiosk] .interval-glow-reading-key {
+  flex-basis: auto;
+  gap: 10px;
+}
+
+@media (min-width: 901px) {
+  /* Allow for the kiosk navigation, scale controls and reset notice. */
+  [data-piano-kiosk] .piano-immersion-stage {
+    height: clamp(400px, calc(100dvh - 168px), 760px);
+  }
+}
+
+@media (min-width: 901px) and (orientation: landscape) {
+  /* Keep the complete interval ring beside its settings, with all 88 keys below. */
+  [data-piano-kiosk] .piano-interval-glow {
+    display: grid;
+    grid-template-columns: minmax(310px, 34%) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  [data-piano-kiosk] .piano-interval-glow-intro {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px 20px;
+    gap: 14px;
+    border-bottom: 0;
+  }
+
+  [data-piano-kiosk] .piano-interval-glow-intro h3 {
+    font-size: clamp(1.4rem, 2.4vw, 2rem);
+    line-height: 1.12;
+  }
+
+  [data-piano-kiosk] .interval-glow-stage { grid-area: 1 / 2; }
+  [data-piano-kiosk] .interval-glow-stage > svg { max-height: max(360px, 100dvh - 205px); }
+  [data-piano-kiosk] .piano-interval-glow > :is(.interval-keyboard-horizon, .interval-glow-readings, .interval-glow-boundary) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 900px) and (orientation: portrait) {
+  [data-piano-kiosk] .interval-glow-reading-key {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-piano-kiosk] .piano-immersion-sky > svg {
+    height: min(82vw, 55dvh);
+  }
+}

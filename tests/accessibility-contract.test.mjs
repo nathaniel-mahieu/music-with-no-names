@@ -8,6 +8,7 @@ import "./piano-pitch-markers.test.mjs";
 import "./piano-ear-search-preferences.test.ts";
 import "./piano-ear-search-gather-contract.test.mjs";
 
+const midiKeyboard = await readFile(new URL("../app/useMidiKeyboard.ts", import.meta.url), "utf8");
 const LABS = ["GuideLab", "ScaleLab", "PianoLab", "VoiceLab", "EarLab", "HarmonyLab", "RhythmLab", "JourneyLab", "RecordingLab", "AtlasLab", "PersonalLab", "TechnicalNotesLab", "ColorTextureLab"];
 
 test("every learning lab exposes a named semantic region", async () => {
@@ -122,7 +123,7 @@ test("site-wide staff flashes overlay content with synchronized left quarter not
     "hidden reference playback must clear existing flashes and never reveal its pitch");
   assert.match(visuals, /!pianoActiveRef\.current && data\.length >= 3/,
     "the remembered site-wide MIDI listener must not duplicate Piano's immediate flashes");
-  assert.match(piano, /rememberMidiInput\(input \?\? null\)/);
+  assert.match(midiKeyboard, /rememberMidiInput\(input \?\? null\)/);
   assert.match(visuals, /getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation\.cancel\(\)\)/,
     "cold-reference cancellation must clear every independently animated flash layer");
   assert.match(hud, /seven written steps higher on the background staff/);
@@ -139,16 +140,57 @@ test("raw MIDI chord feedback precedes frame-batched analysis without losing dev
   assert.match(attack, /phraseEventsRef\.current = nextPhraseEvents;[\s\S]*eventsRef\.current = nextEvents;[\s\S]*publishEvents\(\)/);
   assert.doesNotMatch(attack, /setPhraseEvents|setEvents\(|scaleFrameTimeline|setTimeout|await /,
     "raw note-on must not wait for analysis, rendering, audio, or a chord grouping timer");
-  assert.match(piano, /midiMessageTimeStamp\(event\.timeStamp, performance\.now\(\)\)/);
+  assert.match(midiKeyboard, /midiMessageTimeStamp\(event\.timeStamp, performance\.now\(\)\)/);
   assert.match(piano, /const skipHiddenAnalysis = isAbsolutePitchFocus \|\| isEarSearchFocus/);
   assert.match(piano, /const phraseSnapshots = useMemo\(\(\) => skipHiddenAnalysis \? \[\]/);
-  assert.match(piano, /const motifTransformations = useMemo\(\(\) => skipHiddenAnalysis \? \[\]/);
+  assert.match(piano, /const motifTransformations = useMemo\(\(\) => skipHiddenAnalysis \|\| kiosk \? \[\]/);
   assert.match(piano, /const measures = useMemo<EventMeasure\[\]>\(\(\) => skipHiddenAnalysis \? \[\]/);
   const publication = piano.slice(piano.indexOf("const publishEventsNow ="), piano.indexOf("const updateEvents ="));
   assert.match(publication, /if \(skipHiddenAnalysis\) return;[\s\S]*scaleFrameTimeline/,
     "long Sound Finder histories must not trigger hidden full-phrase analysis on each attack");
   assert.match(piano, /const latestSession = \{ \.\.\.session, phraseEvents: phraseEventsRef\.current \}/,
     "page-hide persistence should include attacks waiting for the next paint");
+});
+
+test("Sound Finder staff view keeps attempts separate from the hidden score and offers touch and MIDI", async () => {
+  const [finder, staff, page, controls] = await Promise.all(
+    ["PianoEarSearchHud", "SoundFinderStaff", "sound-finder/SoundFinderApp", "sound-finder/SoundFinderControls"]
+      .map((component) => readFile(new URL(`../app/${component}.tsx`, import.meta.url), "utf8")),
+  );
+  assert.match(page, /useMidiKeyboard\(\{/);
+  assert.match(page, /onKey: attack/);
+  assert.match(page, /setPianoActive\(true\)/);
+  assert.match(controls, /pianoScreenKeyboardWindow\(start, 13\)/);
+  assert.doesNotMatch(staff + controls, /searchLandings|referencePlan|targetLandings/);
+  assert.match(finder, /<SoundFinderStaff notes=\{played\} \/>/);
+  const input = finder.slice(finder.indexOf("const played = playing"), finder.indexOf("const cue = hintsPaused"));
+  assert.match(input, /playing \? \[\]/);
+  assert.match(input, /lastProbe\.notes/);
+  assert.doesNotMatch(input, /searchLandings|referencePlan|targetLandings/);
+  const rail = finder.match(/<ol ref=\{memoryListRef\} aria-label=[\s\S]*?<\/ol>/)?.[0];
+  assert.ok(rail);
+  assert.match(rail, /playAttackHint\(landing, timelineIndex\)/);
+  assert.doesNotMatch(rail, /midiLabel|NOTE_NAMES|\.notes\.map/);
+  assert.match(finder, /revealed && <section[\s\S]*?landing\.notes\.map\(midiLabel\)/);
+});
+
+test("tablet kiosk starts in the original Sound Finder with four tools, optional solo mode and manual refresh", async () => {
+  const [page, kiosk, toolbar, piano, hud] = await Promise.all(
+    ["sound-finder/kiosk/page", "sound-finder/kiosk/PianoKiosk", "sound-finder/kiosk/KioskToolbar", "PianoLab", "PianoEarSearchHud"]
+      .map((component) => readFile(new URL(`../app/${component}.tsx`, import.meta.url), "utf8")),
+  );
+  assert.match(page, /<PianoKiosk cacheShell/);
+  assert.match(kiosk, /<PianoLab kiosk/);
+  assert.match(kiosk, /serviceWorker\.register\("\.\/sw\.js"\)/);
+  assert.match(piano, /useState<FocusLens>\(kiosk \? "ear-search" : "explore"\)/);
+  assert.match(piano, /kiosk \|\| focusLens === "scale-quality" \|\| isPitchTrainerFocus \? null/);
+  assert.match(toolbar, /KIOSK_TOOLS = \["ear-search", "immersion", "absolute-pitch", "interval-glow"\]/);
+  assert.match(toolbar, /!finderOnly \|\| id === "ear-search"/);
+  assert.match(toolbar, /localStorage\.setItem\(ONLY_FINDER/);
+  assert.match(toolbar, /aria-label="Refresh".*onClick=\{\(\) => window\.location\.reload\(\)\}/);
+  assert.equal((kiosk.concat(toolbar, piano, hud).match(/location\.reload/g) ?? []).length, 1);
+  assert.match(hud, /view === "away"\) releaseAudio\(\)/);
+  assert.match(hud, /props\.inactive \? "away"/);
 });
 
 test("Sound Finder partial replay preserves finds and explicit completed replay opens a fresh pass", async () => {
@@ -558,7 +600,7 @@ test("Sound Finder keeps slow hidden-target search untimed, bounded, and non-lea
   assert.match(piano, /aria-current=\{focusLens === lens\.id \? "page" : undefined\}/);
   assert.match(piano, /function isEarSearchLens\(lens: FocusLens\)[\s\S]*lens === "ear-search" \|\| lens === "ear-search-hands"/);
   assert.match(piano, /const isEarSearchFocus = isEarSearchLens\(focusLens\)/);
-  assert.match(piano, /\{isEarSearchFocus \? <PianoEarSearchHud[\s\S]*key=\{focusLens\}[\s\S]*mode=\{focusLens === "ear-search-hands" \? "two-hand" : "classic"\}/,
+  assert.match(piano, /\{kiosk \|\| isEarSearchFocus \? <PianoEarSearchHud[\s\S]*key=\{kiosk \? "kiosk" : focusLens\}[\s\S]*mode=\{focusLens === "ear-search-hands" \? "two-hand" : "classic"\}/,
     "classic and two-staff Sound Finder need distinct keyed state boundaries");
   assert.match(piano, /focusLens === "score-flow" \|\| isEarSearchFocus[\s\S]*pushPhraseEvent\(phraseEventsRef\.current, event, 30 \* 60_000, 4096\)/);
   assert.match(piano, /const relationshipBlind = echoKeyBlind \|\| scoreFlowInput \|\| earSearchInput/);
@@ -647,7 +689,7 @@ test("Sound Finder keeps slow hidden-target search untimed, bounded, and non-lea
     "a classic Sound Finder chip may disclose authored staff only after that hidden attack is caught");
   assert.match(finder, /showStaff \? staffGlyph/,
     "caught staff color must be reinforced by a visible non-color glyph");
-  const memoryChipStart = finder.indexOf("<ol ref={memoryListRef}");
+  const memoryChipStart = finder.indexOf("<ol ref={memoryListRef}>");
   const memoryChipEnd = finder.indexOf("<div className={styles.memoryFooter}", memoryChipStart);
   assert.ok(memoryChipStart >= 0 && memoryChipEnd > memoryChipStart, "Sound Finder needs one inspectable attack-chip rail");
   const memoryChipContract = finder.slice(memoryChipStart, memoryChipEnd);
@@ -797,9 +839,9 @@ test("Score Flow follows raw MIDI in study and capture while keeping review froz
   assert.match(midiControls, /Retry MIDI[\s\S]*Connect MIDI|Connect MIDI[\s\S]*Retry MIDI/, "the same central affordance must support first connection and retry");
   assert.match(midiControls, /Resume capture[\s\S]*Pause capture|Pause capture[\s\S]*Resume capture/, "capture state must be controlled from the shared input bar");
   assert.equal((piano.match(/onClick=\{midi\.connect\}/g) ?? []).length, 1, "device connection needs exactly one owner");
-  assert.match(piano, /const finalizeActiveNotes = useCallback\(\(\) => \{[\s\S]*callbacksRef\.current\.onSustain\(false,[\s\S]*callbacksRef\.current\.onRelease\([\s\S]*clear\(\);/,
+  assert.match(midiKeyboard, /const finalizeActiveNotes = useCallback\(\(\) => \{[\s\S]*callbacksRef\.current\.onSustain\(false,[\s\S]*callbacksRef\.current\.onRelease\([\s\S]*clear\(\);/,
     "switching or losing a MIDI input must close captured pedal and key durations before clearing visual state");
-  assert.match(piano, /if \(inputId !== selectedInputIdRef\.current\) finalizeActiveNotes\(\)/,
+  assert.match(midiKeyboard, /if \(inputId !== selectedInputIdRef\.current\) finalizeActiveNotes\(\)/,
     "manual MIDI input changes must use the same duration-finalization boundary as hot unplug");
   assert.doesNotMatch(scoreFlow, /onConnectMidi|midiStatus|Connect \/ retry MIDI/, "Score Flow must not duplicate device setup");
 });

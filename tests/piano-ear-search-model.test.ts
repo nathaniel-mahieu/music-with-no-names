@@ -5,6 +5,8 @@ import "./piano-ear-search-input.test.ts";
 import { ORBIT_STUDY_MUSICXML, normalizeImportedMusicXmlScore, parseMusicXml } from "../lib/musicxml-import.ts";
 import { analyzeLocalPitchCollections, normalizeSheetMusicScore } from "../lib/sheet-music-coach-model.ts";
 import { parseStoredScoreFlowSource } from "../lib/score-flow-storage.ts";
+import { orbitStudyDemoProbes } from "../lib/piano-ear-search-demo.ts";
+import { DEFAULT_EAR_SEARCH_CHORD_WINDOW } from "../lib/piano-ear-search-preferences.ts";
 import {
   advanceEarSearchTracker,
   buildEarSearchChunks,
@@ -25,6 +27,33 @@ import {
 
 const landing = (id: string, notes: number[], measureIndex = 0): EarSearchLanding => ({ id, notes, measureIndex, measureNumber: String(measureIndex + 1) });
 const probe = (id: number, notes: number[], onsetMs = id * 100): EarSearchProbe => ({ id, notes, onsetMs });
+
+test("the visual demo shows chord and direction hints, a future echo and a completed Orbit Study phrase", () => {
+  const score = normalizeImportedMusicXmlScore(parseMusicXml(ORBIT_STUDY_MUSICXML, "orbit-study.musicxml"));
+  const [chunk] = buildEarSearchChunks(score, { hand: "both", span: "one-bar" });
+  const target = earSearchLandingsForChunk(score, chunk, { hand: "both", voice: "full" });
+  const chordWindowMs = DEFAULT_EAR_SEARCH_CHORD_WINDOW;
+  let tracker = createEarSearchTracker(target);
+  let id = 0;
+  const steps = orbitStudyDemoProbes(target).map(({ notes }, index) => {
+    const onsetMs = index * 2000;
+    const attacks = notes.map((note) => ({ id: ++id, onsetMs, note }));
+    tracker = advanceEarSearchTracker(target, tracker, attacks, { chordWindowMs, nowMs: onsetMs });
+    const due = earSearchPendingDueAt(target, tracker, chordWindowMs);
+    assert.ok(due !== null);
+    tracker = advanceEarSearchTracker(target, tracker, [], { chordWindowMs, nowMs: due });
+    assert.equal(tracker.probeCount, index + 1);
+    return tracker;
+  });
+  assert.deepEqual(steps.map((step) => step.matchedLandings), [0, 0, 1, 1, 2, 2, 3, 4]);
+  assert.equal(steps[0].latest?.texture, "fewer-keys");
+  assert.equal(steps[1].latest?.pitchDirection, "higher");
+  assert.equal(steps[3].latest?.pitchDirection, "lower");
+  const echoes = earSearchFutureEchoes(target, steps[3].matchedLandings, steps[3].recentProbes.at(-1)!.notes);
+  assert.deepEqual(echoes.map((echo) => echo.landingIndex), [3]);
+  assert.equal(steps[5].latest?.intervalWidth, "narrower");
+  assert.ok(tracker.complete);
+});
 
 test("future echoes exclude the next required landing while naming later single notes", () => {
   const target = [landing("current", [60]), landing("future-a", [62]), landing("future-b", [64])];
