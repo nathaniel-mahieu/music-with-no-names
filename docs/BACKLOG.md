@@ -24,14 +24,14 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
    Board changes the repo setting. Eng then retargets `.github/workflows/deploy-pages.yml` from `codex/ratio-lab-v0-1` to `main`. Waits for the board because it changes what deploys.
    *Done when:* a push to `main` deploys Pages and the old branch no longer triggers it.
 6. **Retire Sites hosting.** — Eng
-   Remove or mark retired `.openai/hosting.json` and the Sites wording in `docs/architecture/0001-stack-and-rendering.md:16`. (The "render sites" in `docs/anchor-drill-design.md` are places in the UI, not the host, so leave them.) (The local `sites` git remote is the board's to remove.) Add an ADR: GitHub Pages is the only host.
+   Remove or mark retired `.openai/hosting.json`, `build/sites-vite-plugin.ts` (and its use in `vite.config.ts`, if the Pages build does not need it) and the Sites wording in `docs/architecture/0001-stack-and-rendering.md:16`. (The "render sites" in `docs/anchor-drill-design.md` are places in the UI, not the host, so leave them.) (The local `sites` git remote is the board's to remove.) Add an ADR: GitHub Pages is the only host.
    *Done when:* no doc describes Sites as live.
 7. **Refresh `roadmap.md` and README.** — Eng (docs only)
    - Mark v1.0 and the Q10 gates as dropped (2027-01-01) rather than pending.
    - Add Absolute Pitch, Anchor Drill, Immersion v2, Color & Texture, hum tracking and the kiosk to the project state.
-   - `roadmap.md:204` and `:212` still say Vite and Vitest; the repo uses vinext and `node --test`. (ADR 0001 already says vinext.)
+   - `roadmap.md:212` says Vitest; tests use `node --test`. `roadmap.md:204` says "React with Vite"; the build is vinext running on Vite (`vite.config.ts`), so name vinext there. (ADR 0001 already says vinext.)
    - Fix drifted line references in `docs/anchor-drill-design.md`.
-   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vite|vitest' roadmap.md README.md docs/architecture/` finds nothing; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
+   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vitest' roadmap.md README.md docs/architecture/` finds nothing and `roadmap.md:204` names vinext; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
 
 ## Proposed features (not yet authorised)
 
