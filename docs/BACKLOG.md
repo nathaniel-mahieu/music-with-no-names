@@ -13,6 +13,7 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 3. **Wire the orphaned tests.** — Eng
    Add these 9 files (73 tests, all passing) to `test` and `verify`: `piano-ear-search-{gather-contract,input,preferences,session}`, `piano-pitch-{markers,names,rim,visual-settings}`, `piano-screen-keyboard`. Prefer a glob over the hand-maintained list.
    *Done when:* `pnpm test` runs every `tests/*.test.*` file.
+   *Status:* in review on PR #2 (STU-30, review STU-39). On `069ed32` it runs 700 tests before build and 702 with render, across all 54 files.
 4. **Add a CI check on pull requests.** — Eng
    A workflow that runs `pnpm lint` and `pnpm verify` on `pull_request` and before the Pages deploy.
    *Done when:* a PR shows the check, and a deliberately failing test fails it. Depends on 2 and 3.

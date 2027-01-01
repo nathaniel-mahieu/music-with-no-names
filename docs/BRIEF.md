@@ -60,7 +60,7 @@ The code for all eight landed in `7b8aa91` and is live on Pages. What is left is
 ## Current health (verified 2027-01-01 at `7b8aa91`)
 
 - Pages deploy of `7b8aa91`: succeeded. The kiosk is live at `/music-with-no-names/sound-finder/kiosk/`.
-- `pnpm test`: 618/618 pass, plus 9/9 render tests.
+- `pnpm test`: 627/627 pass (9 two-hand tests in `pretest`, 618 in the main list). `pnpm test:render` adds 2 render tests after a build.
 - **9 test files (73 tests) are not wired into any script.** They pass when run directly.
 - **`pnpm lint`: fails with 4 errors** (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
 - **CI does not run tests or lint.** The only workflow builds and deploys Pages on push to `codex/ratio-lab-v0-1`.
