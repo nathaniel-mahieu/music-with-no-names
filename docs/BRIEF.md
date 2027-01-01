@@ -60,7 +60,7 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 
 ## Current health (verified 2027-01-01 at `7b8aa91`)
 
-- Pages deploy of `7b8aa91`: succeeded. The kiosk is live at `/music-with-no-names/sound-finder/kiosk/`.
+- Pages deploy of `cbe4650` (latest, PR #3): succeeded. The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
 - `pnpm test`: 627/627 passed at `7b8aa91`, but 9 test files (73 tests) were not in any script.
 - **Since `6f0369a` (PR #2, STU-30):** `pnpm test` finds tests by filename and passes 700/700 across 53 files, with no skips (re-checked 2027-01-01). `pnpm verify` builds and then adds the 2 render tests: 702 across 54 files.
 - **`pnpm lint`: fails with 4 errors** (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.

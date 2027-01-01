@@ -23,15 +23,19 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 5. **Switch the default branch to `main`.** — Board, then Eng
    Board changes the repo setting. Eng then retargets `.github/workflows/deploy-pages.yml` from `codex/ratio-lab-v0-1` to `main`. Waits for the board because it changes what deploys.
    *Done when:* a push to `main` deploys Pages and the old branch no longer triggers it.
-6. **Retire Sites hosting.** — Eng
+6. ~~**Retire Sites hosting.**~~ — Eng — **Docs done 2027-01-01** in PR #3 (`cbe4650`, ADR 0005). Left: the build still reads retired Sites metadata (`.openai/hosting.json` via `build/sites-vite-plugin.ts` in `vite.config.ts`, copied outside the published files). Removing that is item 7a. The local `sites` git remote is the board's to remove.
    Remove or mark retired `.openai/hosting.json`, `build/sites-vite-plugin.ts` (and its use in `vite.config.ts`, if the Pages build does not need it) and the Sites wording in `docs/architecture/0001-stack-and-rendering.md:16`. (The "render sites" in `docs/anchor-drill-design.md` are places in the UI, not the host, so leave them.) (The local `sites` git remote is the board's to remove.) Add an ADR: GitHub Pages is the only host.
    *Done when:* no doc describes Sites as live.
-7. **Refresh `roadmap.md` and README.** — Eng (docs only)
+7. ~~**Refresh `roadmap.md` and README.**~~ — Eng (docs only) — **Done 2027-01-01** in PR #3 (`cbe4650`).
    - Mark v1.0 and the Q10 gates as dropped (2027-01-01) rather than pending.
    - Add Absolute Pitch, Anchor Drill, Immersion v2, Color & Texture, hum tracking and the kiosk to the project state.
    - `roadmap.md:212` says Vitest; tests use `node --test`. `roadmap.md:204` says "React with Vite"; the build is vinext running on Vite (`vite.config.ts`), so name vinext there. (ADR 0001 already says vinext.)
    - Fix drifted line references in `docs/anchor-drill-design.md`.
    *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vitest' roadmap.md README.md docs/architecture/` finds nothing and `roadmap.md:204` names vinext; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
+
+7a. **Drop the build's dependency on Sites metadata.** — Eng
+   Remove `build/sites-vite-plugin.ts`, its use in `vite.config.ts` and `.openai/hosting.json`, if nothing the Pages build needs depends on them.
+   *Done when:* the repo has no Sites files and `pnpm verify` passes. If a field is still needed, it moves into Pages-only config and ADR 0005 says so.
 
 ## Proposed features (not yet authorised)
 
