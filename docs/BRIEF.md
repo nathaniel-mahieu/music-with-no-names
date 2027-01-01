@@ -63,8 +63,8 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 - Pages deploy of `cbe4650` (latest, PR #3): succeeded. The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
 - `pnpm test`: 627/627 passed at `7b8aa91`. Every non-render test file already ran. Nine files were missing from the script's list, but other test files import them (`accessibility-contract`, `piano-ear-search-model` and `piano-ear-search-session`), so none was skipped. An earlier version of this brief wrongly called them orphaned.
 - **Since `6f0369a` (PR #2, STU-30):** `pnpm test` finds test files by filename, so the file list is complete. It still runs the same 627 distinct cases, but some run more than once: 59 twice and 7 keyboard cases three times. That makes 700 runs across 53 files, none skipped. `pnpm verify` builds and then adds the 2 render tests: 702 runs of 629 distinct cases across 54 files. Removing the duplicate runs is backlog item 3a.
-- **`pnpm lint`: fails with 4 errors** (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
-- **CI does not run tests or lint.** The only workflow builds and deploys Pages on push to `codex/ratio-lab-v0-1`.
+- **`pnpm lint`: passes since PR #4 (STU-29).** At `7b8aa91` it failed with 4 errors (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
+- **CI (since PR #6, STU-31):** `ci.yml` runs `pnpm lint` and `pnpm verify` on every pull request. The Pages workflow reuses it, then builds and deploys on push to `main` (since STU-186; it deployed from `codex/ratio-lab-v0-1` before).
 - Until PR #1, no GitHub issues or pull requests had been opened. Commits landed on the default branch, apart from the Sites source history merged in `7c63242` (2026-10-11).
 
 ## Board answers (2027-01-01)

@@ -17,3 +17,7 @@ The app runs in the browser and keeps practice data on the device. One static ex
 - The [Pages workflow](../../.github/workflows/deploy-pages.yml) runs `pnpm build:pages` and deploys only `dist/client`. The [export script](../../scripts/prepare-github-pages.mjs) rewrites asset paths and prepares the kiosk service worker.
 - At the time of this decision, pushes to `codex/ratio-lab-v0-1` trigger publication, including documentation changes. Moving the trigger to `main` is a separate step after the default branch changes.
 - [`.openai/hosting.json`](../../.openai/hosting.json) remains as retired Sites metadata because [`vite.config.ts`](../../vite.config.ts) still reads its `d1` and `r2` fields. The [build plugin](../../build/sites-vite-plugin.ts) copies it to `dist/.openai`, outside the published directory.
+
+## Notes
+
+- 2027-01-01 (STU-186): the default branch is now `main`, and pushes to `main` trigger publication. `codex/ratio-lab-v0-1` no longer triggers the Pages workflow.

@@ -23,7 +23,7 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 
 ## Next
 
-5. **Switch the default branch to `main`.** — Board, then Eng
+5. ~~**Switch the default branch to `main`.**~~ — Board, then Eng — **Done 2027-01-01.** The board switched the default branch (STU-33); STU-186 fast-forwarded `main` to `codex/ratio-lab-v0-1` and retargeted the Pages trigger to `main`. Deleting `codex/ratio-lab-v0-1` and removing it from the `github-pages` environment policy is a follow-up.
    Board changes the repo setting. Eng then retargets `.github/workflows/deploy-pages.yml` from `codex/ratio-lab-v0-1` to `main`. Waits for the board because it changes what deploys.
    *Done when:* a push to `main` deploys Pages and the old branch no longer triggers it.
 6. ~~**Retire Sites hosting.**~~ — Eng — **Docs done 2027-01-01** in PR #3 (`cbe4650`, ADR 0005). Left: the build still reads retired Sites metadata (`.openai/hosting.json` via `build/sites-vite-plugin.ts` in `vite.config.ts`, copied outside the published files). Removing that is item 7a. The local `sites` git remote is the board's to remove.
