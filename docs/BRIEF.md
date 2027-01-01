@@ -61,8 +61,8 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 ## Current health (verified 2027-01-01 at `7b8aa91`)
 
 - Pages deploy of `7b8aa91`: succeeded. The kiosk is live at `/music-with-no-names/sound-finder/kiosk/`.
-- `pnpm test`: 627/627 pass (9 two-hand tests in `pretest`, 618 in the main list). `pnpm test:render` adds 2 render tests after a build.
-- **9 test files (73 tests) are not wired into any script.** They pass when run directly.
+- `pnpm test`: 627/627 passed at `7b8aa91`, but 9 test files (73 tests) were not in any script.
+- **Since `6f0369a` (PR #2, STU-30):** `pnpm test` finds tests by filename and passes 700/700 across 53 files, with no skips (re-checked 2027-01-01). `pnpm verify` builds and then adds the 2 render tests: 702 across 54 files.
 - **`pnpm lint`: fails with 4 errors** (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
 - **CI does not run tests or lint.** The only workflow builds and deploys Pages on push to `codex/ratio-lab-v0-1`.
 - Until PR #1, no GitHub issues or pull requests had been opened. Commits landed on the default branch, apart from the Sites source history merged in `7c63242` (2026-10-11).

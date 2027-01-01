@@ -10,13 +10,13 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 2. **Make `pnpm lint` pass.** — Eng
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
    *Done when:* `pnpm lint` exits 0 with no rules disabled, and `pnpm verify` still passes.
-3. **Wire the orphaned tests.** — Eng
+3. ~~**Wire the orphaned tests.**~~ — Eng — **Done 2027-01-01** in PR #2 (`6f0369a`). This unblocks item 4.
    Add these 9 files (73 tests, all passing) to `test` and `verify`: `piano-ear-search-{gather-contract,input,preferences,session}`, `piano-pitch-{markers,names,rim,visual-settings}`, `piano-screen-keyboard`. Prefer a glob over the hand-maintained list. The glob must leave `tests/rendered-html.test.mjs` out of `test`, because it needs a finished build; it stays in `test:render`, which runs after the build.
    *Done when:* `pnpm test` runs every `tests/*.test.*` file except the render suite, and `pnpm verify` runs the render suite after building.
-   *Status:* in review on PR #2 (STU-30, review STU-39). On `069ed32` it runs 700 tests before build and 702 with render, across all 54 files.
+   *Result:* `pnpm test` runs 700 tests in 53 files; `pnpm verify` adds the 2 render tests after the build (702 in 54 files).
 4. **Add a CI check on pull requests.** — Eng
    A workflow that runs `pnpm lint` and `pnpm verify` on `pull_request` and before the Pages deploy.
-   *Done when:* a PR shows the check, and a deliberately failing test fails it. Depends on 2 and 3.
+   *Done when:* a PR shows the check, and a deliberately failing test fails it. Depends on 2 (3 is done).
 
 ## Next
 
