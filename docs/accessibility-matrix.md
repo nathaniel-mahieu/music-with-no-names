@@ -48,9 +48,9 @@
 
 These contracts are tested in `tests/accessibility-contract.test.mjs` and source-rendering tests.
 
-## Manual verification still required
+## Manual verification checklist
 
-The following must be checked with real assistive technology and are not claimed complete from source inspection:
+The project dropped the manual screen-reader release gate (Q10.3) on 2027-01-01. The checklist remains available for testing with real devices and assistive technology. Automated checks alone cannot establish the following results.
 
 - Full keyboard traversal and focus order in each Lab.
 - VoiceOver and NVDA announcements for changing model states, sliders, plots, and local-file workflows.

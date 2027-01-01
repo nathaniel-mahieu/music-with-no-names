@@ -1,6 +1,8 @@
 # Anchor Drill · ear-learning design
 
-Status: Phase 1 of the Anchor Drill (section 4) is implemented. Sections 2 and 3 remain proposals. Line references are to the tree at commit `dc9ec83` and have drifted since.
+Phase 1 of Anchor Drill has shipped. Immersion predict mode and Sound Finder single-landing frames (sections 2 and 3) remain proposals. Source links with line numbers point to commit `7b8aa91`.
+
+The drill runs on [GitHub Pages, the only host](architecture/0005-github-pages.md). Sites hosting was retired on 2027-01-01.
 
 ## What shipped in Phase 1, and where it differs from the proposal
 
@@ -10,66 +12,58 @@ Status: Phase 1 of the Anchor Drill (section 4) is implemented. Sections 2 and 3
 - **Storage is one record per anchor**, keyed `piano-anchor-drill-v1:<pitch class>`, so changing anchor never discards another anchor's history.
 - **Levels are learner-controlled.** The HUD highlights the add button when every pitch in play has four answers at an 80 percent recognised share. It does not add a pitch on its own.
 - **Promotion gate.** Cold-check records hold only totals, so the gate cannot ask for the anchor's pitch class in both sounds. It asks instead for twelve anchor answers at 80 percent, three transfer-timbre answers at 80 percent, and any cold check recorded after the drill began. Phase 1 only shows a notice; two-anchor prompts are Phase 3.
-- **Staff glow needed no change.** Pitch visuals became site-wide after this proposal was written, so the `showPitchAttacks` widening in 4.6 no longer applies.
+- **Staff glow needed no change.** Pitch visuals became site-wide after this proposal was written.
 - **ADR 0003** now names a device-local scheduling-state class, as section 4.5 asked.
 
-This document does three things:
+## 1. What prompted the design
 
-1. States what the current primary Piano views do well and poorly for learning intervals, absolute pitch, and ear skills.
-2. Specifies two reworks of existing views (Immersion predict mode, Sound Finder single-landing frames) with their exact hook points.
-3. Specifies a new HUD, the Anchor Drill, with its model API, state, registration touch points, model-card boundary, and test plan.
-
-## 1. Why the current views teach slowly
-
-Ear learning needs three things that the current primary views mostly lack.
-
-| Need | Current state |
+| Need | Starting point before Anchor Drill |
 | --- | --- |
 | Commit before you see | Immersion and Interval Glow label every attack as it lands. The learner never has to guess. |
-| Tiny adaptive steps | Absolute Pitch adds targets on a fixed offset ladder (`absolutePitchPracticeTargets`, [lib/piano-absolute-pitch-model.ts:35](../lib/piano-absolute-pitch-model.ts)). Which pitch classes the learner actually confuses is never recorded. |
+| Tiny adaptive steps | Absolute Pitch adds targets on a fixed offset ladder in [`absolutePitchPracticeTargets`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-absolute-pitch-model.ts#L39). The ladder does not adapt to the learner’s substitutions. |
 | Spacing across time | Every view is a session you open and close. Nothing revisits a weak item minutes or days later. |
 
 Sound Finder is the exception. Its secure-prefix tracker, graded compass, and non-crediting ear hints are a real learning loop. The reworks below extend that loop downward to one note, and the new HUD extends it across time.
 
 Design constraints inherited from the project, all honoured below:
 
-- Incoming MIDI is silent note data. Only explicit learner actions make sound ([PianoLab.tsx:6098](../app/PianoLab.tsx) and `usePianoTrainerTone`).
-- Note names are an optional translation layer, never the primary object.
+- [Incoming MIDI stays silent](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L5881). The learner starts a prompt or chooses a cadence. [`playTrainerTone`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L4212-L4219) uses [`usePianoTrainerTone`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/usePianoTrainerTone.ts#L25) for playback.
+- The piano trainer can use note names and staff notation. Labels remain optional in the original listening labs.
 - No goodness, talent, or proficiency score. Counts describe recorded events (ADR 0003).
 - Every visual has a textual interpretation and no colour-only meaning.
 
 ## 2. Rework A · Immersion predict mode
 
-Immersion computes a latest transition with signed semitones, landmark, ratio, and a spacing character ([lib/piano-immersion-model.ts:576](../lib/piano-immersion-model.ts)). The HUD shows it in three places and two spoken summaries:
+[`immersionLatestTransition`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-immersion-model.ts#L578-L616) compares the last two attacks. Immersion v2 exposes the interval through several cues.
 
-- the interval chip, [PianoImmersion.tsx:1273](../app/PianoImmersion.tsx)
-- the interval-context title, [PianoImmersion.tsx:1341](../app/PianoImmersion.tsx)
-- the listening prompt, [PianoImmersion.tsx:1347](../app/PianoImmersion.tsx)
-- the spoken `latestTransitionCopy` and `immersionSummary`, [PianoImmersion.tsx:844](../app/PianoImmersion.tsx) and [PianoImmersion.tsx:865](../app/PianoImmersion.tsx)
+- The [Latest interval cue](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoImmersion.tsx#L1258-L1261) in the sky.
+- The Reference panel’s [transition and signed steps](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoImmersion.tsx#L1290-L1308) and [interval context and listening prompt](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoImmersion.tsx#L1324-L1330).
+- The spoken summaries [`latestTransitionSummary`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoImmersion.tsx#L867) and [`liveSummary`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoImmersion.tsx#L888).
 
-Add one prop, `predictMode: boolean`, beside `showConventions` ([PianoImmersion.tsx:132](../app/PianoImmersion.tsx)). When true:
+The proposal adds `predictMode: boolean` beside [`showConventions`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoImmersion.tsx#L134). When the learner enables it, the following would change.
 
-1. The three render sites and both spoken summaries show a placeholder instead of the transition until the learner answers. The sky still places the dot, since register and fifths position are what the learner is reading, not the label.
-2. A thirteen-chip answer strip appears under the interval context, one chip per `IMMERSION_INTERVAL_CHARACTERS` entry ([lib/piano-immersion-model.ts:173](../lib/piano-immersion-model.ts)). Chips carry the `spacingLabel`, not a conventional name. Direction is a separate up/down/same toggle, so the learner is judging width and direction independently, as `EarSearchProbeFeedback` already does.
+1. The visual cues and both spoken summaries hide the transition until the learner answers. The sky still places the dot so the learner can read its register and fifths position.
+2. A thirteen-chip answer strip appears under the interval context, one chip per [`IMMERSION_INTERVAL_CHARACTERS`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-immersion-model.ts#L174) entry. Chips carry the `spacingLabel`. A separate up/down/same toggle lets the learner judge width and direction independently, as `EarSearchProbeFeedback` already does.
 3. On answer, the real transition fades in, the chosen chip is marked matched, narrower, or wider, and the listening prompt is shown as feedback copy.
 4. The next attack re-blanks the panel. No tally is kept inside Immersion. Misses can be forwarded to the Anchor Drill confusion grid (section 4.4) if the drill is active, which is how Immersion becomes a source of spaced prompts.
 
 Toggle placement: the existing Settings disclosure in the shared Piano input bar, next to the conventions toggle. Default off, so current behaviour is unchanged.
 
-A smaller second change: allow the learner to set a **held anchor pitch** rather than Do as the reference for `immersionLatestTransition`. Every attack is then reported relative to the anchor. This is the bridge from relative to absolute hearing and uses the same anchor the drill stores.
+A second option would compare each attack with the drill’s **held anchor pitch**. The current transition uses the previous attack as its reference and Do for tonal context.
 
 ## 3. Rework B · Sound Finder single-landing frames
 
-The matcher is already target-agnostic. `EarSearchLanding` is `{ id, notes, measureIndex, measureNumber, staff? }` ([lib/piano-ear-search-model.ts:24](../lib/piano-ear-search-model.ts)), and `advanceEarSearchTracker` accepts any landing list. Nothing ties it to MusicXML except `buildEarSearchChunks`.
+[`advanceEarSearchTracker`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-ear-search-model.ts#L500) accepts a list of [`EarSearchLanding`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-ear-search-model.ts#L24-L33) objects. [`buildEarSearchChunks`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-ear-search-model.ts#L691) prepares those targets from the score.
 
 Add a fourth `EarSearchTimeSpan`, `"one-note"`, that produces a one-landing target drawn from the selected frame's attacks. The frame-start selector keeps its stable half-bar addresses; `one-note` steps through the attacks inside the current half-bar. The reference playback plan is the single cue plus its carries, so the existing shared synthesis path is reused.
 
-Two model changes:
+The HUD tracks a [`PrimaryCue`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoEarSearchHud.tsx#L86) of texture, interval, place, direction or none. The proposal would store the tier needed before each catch in `recentProbes` so the next frame can default to one tier lower.
 
-- Export `feedbackForProbe` ([lib/piano-ear-search-model.ts:284](../lib/piano-ear-search-model.ts)) as `earSearchProbeFeedback` so the Anchor Drill can call it with the anchor passed as `previous`. The `intervalDirection` and `intervalWidth` cues then describe distance from the anchor with no new code.
-- Record the compass tier the learner needed before each catch. The HUD already tracks a `PrimaryCue` of texture, interval, place, direction, or none ([PianoEarSearchHud.tsx:75](../app/PianoEarSearchHud.tsx)). Store the tier in `recentProbes` so the next frame can default to one tier lower. This is adaptation without a score.
+The shared [`earSearchProbeFeedback`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-ear-search-model.ts#L308) export already shipped. [`anchorDrillOutcome`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-anchor-drill-model.ts#L341-L387) reuses it and computes direction and width relative to the anchor with `reachCues`.
 
 ## 4. The Anchor Drill HUD
+
+Sections 4.1–4.5, 4.7 and 4.8 preserve the original design and test plan. For the shipped behavior, see the [scheduling model card](model-cards.md#anchor-drill-scheduling-model), [model tests](../tests/piano-anchor-drill-model.test.ts) and integration points in section 4.6.
 
 ### 4.1 Concept
 
@@ -91,7 +85,7 @@ The learner's own instrument sounds their answer. The browser sounds only the pr
 
 Single column. Top: anchor swatch and name, next-prompt countdown, cadence control. Middle: the twelve-cell pitch-class ring from Absolute Pitch's colour wheel, with the anchor cell marked, cells dimmed by how far their due time is, and a faint link drawn from anchor to the last target after feedback. Bottom: the latest feedback line, the heard-versus-answered grid as a twelve-by-twelve heat table with row and column headers and a text summary of the three most confused pairs, and a visible "Clear this device's drill history" control.
 
-The ambient grand-staff glow from Absolute Pitch is reused for feedback only. The `showPitchAttacks` branch at [PianoLab.tsx:4415](../app/PianoLab.tsx) keys on `isAbsolutePitchFocus`; widen it to an `isPitchStaffFocus` that includes the drill.
+Hidden prompts must leave the staff blank. [`playTrainerTone`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L4212-L4219) already checks `revealPitchColor` before flashing a note.
 
 ### 4.4 Model · `lib/piano-anchor-drill-model.ts`
 
@@ -151,24 +145,19 @@ The confusion grid and due times are the drill's whole state: 144 integers, 24 t
 
 ADR 0003 reserves durable storage for learner-authored observations and keeps derived miss histories tab-scoped. Spaced scheduling cannot work tab-scoped. This proposal therefore asks for one ADR amendment: a bounded, device-local, deletable **scheduling state** class, defined as counts and timestamps that drive what is asked next and are never shown as a rate or ability. The Absolute Pitch cold-check history already lives in `localStorage` on the same reasoning, so this names an existing practice rather than opening a new one.
 
-### 4.6 Registration touch points
+### 4.6 Phase 1 integration
 
-| Where | Change |
+| Where | Shipped behavior |
 | --- | --- |
-| [PianoLab.tsx:218](../app/PianoLab.tsx) `FocusLens` | add `"anchor-drill"` |
-| [PianoLab.tsx:398](../app/PianoLab.tsx) `FOCUS_LENSES` | primary tier, after Absolute Pitch: `{ id: "anchor-drill", label: "Anchor Drill", description: "Spaced prompts from one held pitch" }` |
-| [lib/piano-session.ts:3](../lib/piano-session.ts) `PIANO_SESSION_LENSES` | add `"anchor-drill"`. PianoLab itself restores a saved lens through `normalizeFocusLens` against `FOCUS_LENSES` ([PianoLab.tsx:424](../app/PianoLab.tsx)), so this list only affects `parsePianoSessionSummary` consumers. `"absolute-pitch"` is already missing from it; add both so the two lists stay in sync. |
-| [PianoLab.tsx:5526](../app/PianoLab.tsx) latch release | add to the silent-lens list so held screen keys release on entry |
-| [PianoLab.tsx:6075](../app/PianoLab.tsx) and [PianoLab.tsx:6087](../app/PianoLab.tsx) | hide chord grouping and the frame state bar, as for Absolute Pitch |
-| [PianoLab.tsx:4415](../app/PianoLab.tsx) `showPitchAttacks` | widen `isAbsolutePitchFocus` to include the drill |
-| [PianoLab.tsx:6098](../app/PianoLab.tsx) | mount `<PianoAnchorDrillHud events={...} activeNotes={...} onPlayTone={playTrainerTone} onStopTone={stopTone} />` |
-| `tests/accessibility-contract.test.mjs` | extend the pitch-glow test to the drill lens |
-| `tests/rendered-html.test.mjs` | lens label appears in navigation |
-| `package.json` `test` and `verify` | add `tests/piano-anchor-drill-model.test.ts` |
-| `docs/model-cards.md` | new entry, text in 4.7 |
-| README | milestone note; Technical Notes inventory |
+| [`FocusLens`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L203) and [`FOCUS_LENSES`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L375-L379) | Anchor Drill is a primary lens after Absolute Pitch. |
+| [`PIANO_SESSION_LENSES`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/lib/piano-session.ts#L3-L11) and [`normalizeFocusLens`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L402-L405) | Session summaries recognise both pitch trainers. Piano Lab checks the saved lens against its navigation list. |
+| [`selectFocusLens`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L5344-L5348) | Entering Anchor Drill releases latched screen keys. |
+| [`isPitchTrainerFocus`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L4147-L4149) | Both trainers hide [chord grouping](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L5854), the [frame bar](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L5901) and the [shared keyboard](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L6069). |
+| [`showPitchAttacks`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L4204) | The drill shares site-wide pitch visuals. Hidden reference tones leave the answer concealed. |
+| [`PianoAnchorDrillHud`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoLab.tsx#L5914-L5920) | Piano Lab passes phrase events, capture state, a resume action and the shared tone controls. |
+| [Test scripts](../package.json) | Both `test` and `verify` run the [Anchor Drill model suite](../tests/piano-anchor-drill-model.test.ts). |
 
-The events prop uses the same `EarSearchHudEvent` shape as Sound Finder ([PianoEarSearchHud.tsx:54](../app/PianoEarSearchHud.tsx)), so the drill receives attacks from the shared MIDI bar without a new capture path.
+The drill takes [`id`, `note` and `onsetMs`](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoAnchorDrillHud.tsx#L39) from the same MIDI stream as [Sound Finder](https://github.com/nathaniel-mahieu/music-with-no-names/blob/7b8aa9180cc5664d8c2c661424d9d52ab4b18a10/app/PianoEarSearchHud.tsx#L64).
 
 ### 4.7 Model-card boundary
 
@@ -187,6 +176,8 @@ Seeded random throughout, as in `piano-absolute-pitch-model.test.ts`.
 7. `anchorDrillPromotionReady` is false with fewer than twelve answers, false without a post-start cold check, true when both conditions and the 80 percent diagonal share hold.
 8. `parseAnchorDrillState` rejects a grid with the wrong shape, negative counts, or non-finite timestamps, and accepts a round-tripped state.
 9. Grid and timestamp arrays stay bounded regardless of answer count.
+
+The original integration test plan also called for checking the drill’s pitch glow in `tests/accessibility-contract.test.mjs` and its navigation label in `tests/rendered-html.test.mjs`.
 
 ### 4.9 Phasing
 

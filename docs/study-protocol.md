@@ -1,6 +1,6 @@
 # Comprehension and listening-study protocol
 
-This protocol turns the remaining human-validation gates into concrete sessions. It is not evidence that the studies have already been conducted.
+The project dropped the v1.0 device matrix (Q10.5), comprehension study (Q10.8) and listening study (Q10.9) as release gates on 2027-01-01. This protocol is retained for reference. It records no study results.
 
 ## Consent and privacy
 

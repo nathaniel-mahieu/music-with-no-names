@@ -1,11 +1,14 @@
 # Music With No Names — Development Roadmap
 
-Status: implementation underway
-Last updated: 2026-09-23
+Status: active, exploratory project
+
+Last updated: 2027-01-01
+
+Piano practice with a MIDI keyboard is the priority. The original listening labs remain available. The board dropped the v1.0 release goal on 2027-01-01, along with four [validation gates](#q10--validation-and-accessibility). See the [current project state](#current-project-state) for what’s available now.
 
 ## North star
 
-Build an interactive, audible way to understand music without treating note names, piano geometry, twelve-tone equal temperament, chord labels, or Western scale names as the fundamental objects.
+Help a learner connect what they hear to what they play. The piano trainer uses note names and staff notation. The original labs start with sound and relationships and let listeners explore without conventional labels.
 
 The project will represent music through:
 
@@ -37,7 +40,9 @@ The response is a vector—such as tension, pleasure, arousal, groove, interest,
 
 ## Success criteria
 
-The project succeeds when a curious listener can:
+At the piano, the aim is to turn on the tablet and start playing. The [Sound Finder kiosk](docs/sound-finder-tablet.md) should open at boot, keep the piano connected across practice tabs and start offline after the first visit.
+
+The original listening labs aim to help a curious listener do the following.
 
 1. Hear and see why simple ratios can fuse without being told conventional interval names.
 2. Understand why the same ratio changes character with timbre, register, voicing, loudness, and duration.
@@ -51,7 +56,7 @@ The project succeeds when a curious listener can:
 
 ## Product principles
 
-1. **Relations first, labels second.** The core model stores continuous frequency, ratios, and time. Conventional names may appear only as an optional translation layer.
+1. **Relations first, labels second.** The original labs model continuous frequency, ratios and time. Conventional labels are optional there. Piano exercises can teach fixed pitch identities directly.
 2. **Invariant plus embodied.** Preserve ratio-level invariants and absolute realization in hertz, seconds, loudness, and register. Human hearing is not scale-invariant.
 3. **The spectrum is not the listener.** Raw signal analysis must pass through ear-relative representations such as auditory bands and temporal integration.
 4. **No consonance meter.** Harmonicity, roughness, familiarity, stability, and liking remain distinct.
@@ -64,7 +69,7 @@ The project succeeds when a curious listener can:
 11. **Audio stays safe.** Prevent clicks, runaway gain, clipping, and unexpected playback.
 12. **Accessibility is foundational.** Every visual needs a textual interpretation; every interaction must work without color-only meaning.
 
-## Non-goals for the first release
+## Non-goals
 
 - Replacing staff notation for professional performers.
 - Proving that one tuning system, genre, or theory is naturally superior.
@@ -201,21 +206,21 @@ Brief A/B experiments and ratings teach the system a listener’s preferences fo
 These are defaults for implementation, not irreversible commitments. Material changes should be captured in short architecture decision records.
 
 - Language: TypeScript with strict type checking.
-- Application: React with Vite for a fast, static-first web application.
+- React uses Next-compatible routing through [vinext](docs/architecture/0001-stack-and-rendering.md).
 - Package manager: pnpm.
 - Audio playback: Web Audio API.
 - Low-latency synthesis: native audio nodes first; AudioWorklet when sample-level processing is required.
 - Heavy analysis: Web Workers so audio and UI remain responsive.
 - Visualization: SVG for explanatory plots and interaction; Canvas for dense real-time spectra or waveforms.
 - Storage: local browser storage/IndexedDB for settings, analyses, and personal ratings.
-- Backend: none for the MVP. Audio remains on the device.
-- Tests: Vitest for math and state; browser-level interaction and accessibility tests for product flows.
-- Deployment: static hosting after the local experience is stable.
+- Audio stays on the device. The app has no backend.
+- Node’s built-in test runner (`node --test`) covers models, state, accessibility contracts and rendered HTML.
+- [GitHub Pages is the only host](docs/architecture/0005-github-pages.md). `pnpm build:pages` prepares the static export in `dist/client`.
 - Performance rule: adopt WebAssembly only after profiling demonstrates a real need.
 
 ## Development phases
 
-Each phase has a stable work-package prefix so later tasks can be requested and executed by ID.
+These phases preserve the original plan and its work-package IDs. Version labels identify milestones in that plan. The [current project state](#current-project-state) also covers later piano work.
 
 ### F0 — Foundation and scientific guardrails
 
@@ -445,7 +450,7 @@ Objective: visualize musical value honestly as personal, multidimensional, goal-
   - Narrative payoff.
   - Personal resonance.
 - [x] **G9.7** When a scalar is necessary, label it `predicted fit for this listener and goal` and show its uncertainty and component breakdown.
-- [ ] **G9.8** Let users compare their response terrain with an anonymized cohort only after explicit consent and only if a backend is deliberately added. (A no-data architecture, consent sequence, minimal schema, aggregation rules, deletion model, and launch decision checklist are published; implementation remains intentionally unauthorized.)
+- **G9.8 — Parked on 2027-01-01.** Personal Lens stays local. The [cohort comparison proposal](docs/cohort-backend-proposal.md) still requires explicit approval before implementation.
 - [x] **G9.9** Show how familiarity and repeated listening alter predictions and responses over time.
 - [x] **G9.10** Provide a delete/export flow for all personal ratings and learned preferences.
 
@@ -480,11 +485,11 @@ Exit gate:
 
 ### K2.6 — Piano and MIDI relationship bridge
 
-Objective: introduce a piano as a silent, interactive translation of the existing ratio, interval, scale, and auditory models without making keyboard geometry or note letters foundational.
+Use silent MIDI input to connect the ratio, interval, scale and auditory models to piano practice. Exercises can provide reference audio and use note names and staff notation.
 
 - [x] **K2.6.1** Add a two-octave on-screen piano whose keys are labeled by movable-Do role relative to a changeable home.
 - [x] **K2.6.2** Add local, analysis-only Web MIDI input with permission-aware connection, device selection, note-on/off, velocity, and sustain-pedal handling; never synthesize, record, or route audio from Piano Lab input.
-- [x] **K2.6.3** Keep conventional note, scale, and interval names behind an optional translation layer.
+- [x] **K2.6.3** Offer optional conventional names in the original relationship views.
 - [x] **K2.6.4** Add bright seven-pitch, shadow seven-pitch, open five-pitch, and blues six-pitch routes with octave-closing physical gap fingerprints.
 - [x] **K2.6.5** Restore a live ascending scale walk that accepts Do in any MIDI octave and follows note-on events with corrective feedback. Guided Scale Walk v1.38 freezes the selected relational frame, preserves progress after a wrong gap, and connects each next physical move to frequency, ratio, fifths position, and performed tonal context without sounding or entering an answer.
 - [x] **K2.6.6** Represent each held field as a pairwise interval network plus separate harmonic-fit, spectral-friction, pitch-span, and selected-route-membership evidence.
@@ -610,37 +615,33 @@ Exit gate:
 - A learner can see several scale-and-center frames fit the same evidence and explain why a short note set cannot uniquely identify one scale.
 - A learner can distinguish current crunch, pull toward Do, arrival evidence, and change from the previous field without treating any one dimension as goodness.
 - A learner can explain why the equal-tempered fifths cycle closes even though twelve pure 3:2 moves do not equal exactly seven octaves.
-- MIDI data and all learning state remain local to the browser; Piano Lab does not generate or capture sound.
+- MIDI input stays local and silent. The learner can start reference playback or opt into microphone pitch tracking.
 
-### Q10 — Validation, accessibility, and release hardening
+### Q10 — Validation and accessibility
 
-Objective: ensure that the experience is scientifically honest, musically useful, robust, and pleasant to use.
+The board dropped the **v1.0 release goal** and these four gates on **2027-01-01**. The links preserve the procedures for future use. No pass is implied.
+
+| Gate | Status | Procedure retained for reference |
+| --- | --- | --- |
+| **Q10.3** | Dropped 2027-01-01 | [Manual keyboard, VoiceOver and NVDA checks](docs/accessibility-matrix.md#manual-verification-checklist) |
+| **Q10.5** | Dropped 2027-01-01 | [Device and browser audio matrix](docs/study-protocol.md#device-matrix) |
+| **Q10.8** | Dropped 2027-01-01 | [Participant comprehension tests](docs/study-protocol.md#comprehension-session) |
+| **Q10.9** | Dropped 2027-01-01 | [Participant listening studies](docs/study-protocol.md#listening-study) |
+
+Automated checks and accessibility requirements still apply to individual changes.
 
 - [x] **Q10.1** Validate ratio, waveform, spectrum, periodicity, and timing math against analytic fixtures.
 - [x] **Q10.2** Compare psychoacoustic outputs with published test conditions where reproduction is feasible.
-- [ ] **Q10.3** Test all core flows with keyboard navigation, screen readers, reduced motion, and non-color encodings. (Automated semantic, focus, reduced-motion, and non-color contracts pass; manual VoiceOver/NVDA and real-device traversal remain.)
 - [x] **Q10.4** Add hearing-safety guidance, volume calibration guidance, and visible playback state.
-- [ ] **Q10.5** Test low-powered devices, headphones, phone speakers, and multiple browser audio implementations. (A concrete device/browser/assistive-technology matrix is published; physical execution remains.)
 - [x] **Q10.6** Profile audio latency, main-thread frame time, memory use, and long-file analysis.
 - [x] **Q10.7** Add an onboarding path that teaches by manipulation rather than terminology.
-- [ ] **Q10.8** Conduct comprehension tests: can users explain what changed and predict the next A/B result? (Pre/post questions, manipulation tasks, and scoring requirements are published; participant sessions remain.)
-- [ ] **Q10.9** Conduct listening studies that keep model predictions separate from self-reported experience. (A consent, randomization, condition, and data-separation protocol is published; participant sessions remain.)
 - [x] **Q10.10** Publish limitations, model cards, analysis versions, dataset provenance, and research citations.
 - [x] **Q10.11** Polish phone navigation, minimum interactive target sizes, responsive label separation, and reduced-motion-aware programmatic scrolling.
-- [x] **Q10.12** Add an in-product conceptual self-check with prediction questions, explanatory feedback, and direct evidence-lab links while keeping participant validation as a separate gate.
+- [x] **Q10.12** Add an in-product conceptual self-check with prediction questions, explanatory feedback, and direct evidence-lab links.
 - [x] **Q10.13** Add a first-focus skip route and explicit forced-color fallbacks for selected states, spectral voices, maps, uncertainty rings, and learning feedback.
 - [x] **Q10.14** Rewrite core guidance around listening actions, replace ambiguous gap vocabulary, and normalize nominal playback across synthesized and recorded labs.
 
-Exit gate:
-
-- Core interactions meet accessibility requirements.
-- Audio is stable and safe across supported browsers.
-- Model limitations are visible at the point of interpretation.
-- Users demonstrate conceptual learning, not just successful button use.
-
-Release candidate: **v1.0 — Music With No Names**
-
-## Execution order and dependencies
+## Original execution order and dependencies
 
 ```text
 F0 Foundation
@@ -655,10 +656,10 @@ F0 Foundation
                            └─ J7 Journey + Microscope
                                 └─ L8 Landmark Atlas
                                      └─ G9 Personal goodness
-                                          └─ Q10 Release hardening
+                                          └─ Q10 Validation and accessibility
 ```
 
-H3 and T4 can proceed partly in parallel after A2. All later phases should remain thin until the preceding exit gate is met.
+The original plan allowed H3 and T4 to proceed in parallel after A2.
 
 ## Initial vertical slice
 
@@ -746,9 +747,21 @@ These decisions should be resolved only when their dependent phase begins:
 - Which public-domain or openly licensed recordings can anchor the first atlas?
 - How should a user match a locally loaded commercial recording to an existing metadata-only landmark?
 - What minimum listener study is necessary before showing a population response terrain?
-- Whether optional conventional note/chord translations belong in v1.0 or a later educational overlay.
 
 ## Current project state
+
+### Piano practice and pitch training
+
+- [x] **Absolute Pitch** pairs hidden tones with pitch names and a shared twelve-color palette. Cold checks let the learner try recall across sounds.
+- [x] **Anchor Drill** schedules hidden tones around one remembered pitch. MIDI keys, the pitch ring and below/same/above answers feed a device-local practice schedule.
+- [x] **Immersion v2** keeps Resonance Sky and four live cues in one window. The optional Reference panel holds the detailed readings.
+- [x] **Color & Texture** plays melodic and harmonic patterns with pitch colors, octave shading and texture cues.
+- [x] **Live hum tracking** follows the selected microphone directly and shows pitch on the site-wide staff. Audio stays in the tab.
+- [x] **Sound Finder kiosk** opens in Sound Finder and shares a MIDI connection with Immersion, Absolute Pitch and Interval Glow. It supports a saved Sound Finder only setting, manual Refresh, offline startup after caching and a visual demo without MIDI. The [tablet kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/) and [phone view](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/) have separate addresses.
+
+The remaining kiosk check is hands-on. Follow the [tablet setup and recovery steps](docs/sound-finder-tablet.md#startup-and-recovery) on the Galaxy Tab A11+ with the piano and hub to verify boot, charging, MIDI reconnection and offline startup.
+
+### Earlier work
 
 - [x] Working thesis established.
 - [x] Initial physical, perceptual, temporal, cultural, and listener-centered framework established.
@@ -784,5 +797,3 @@ These decisions should be resolved only when their dependent phase begins:
 - [x] Versioned Atlas schema, selectable axes/layers, provenance, and uncertainty encodings implemented.
 - [x] Transparent learned preference terrain and repeated-listening response history implemented.
 - [x] Start now provides a viewport-aware one-screen orientation, Technical Notes owns the implementation and evidence reference, and Voice uses a compact Piano-aligned workspace with one microphone input surface and defensive audio-resource cleanup.
-
-All locally authorized roadmap implementation packages are complete. Remaining unchecked release gates require real assistive technology and audio devices, recruited comprehension/listening participants, or explicit authorization for a consented cohort backend.
