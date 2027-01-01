@@ -10,10 +10,13 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 2. **Make `pnpm lint` pass.** — Eng
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
    *Done when:* `pnpm lint` exits 0 with no rules disabled, and `pnpm verify` still passes.
-3. ~~**Wire the orphaned tests.**~~ — Eng — **Done 2027-01-01** in PR #2 (`6f0369a`). This unblocks item 4.
-   Add these 9 files (73 tests, all passing) to `test` and `verify`: `piano-ear-search-{gather-contract,input,preferences,session}`, `piano-pitch-{markers,names,rim,visual-settings}`, `piano-screen-keyboard`. Prefer a glob over the hand-maintained list. The glob must leave `tests/rendered-html.test.mjs` out of `test`, because it needs a finished build; it stays in `test:render`, which runs after the build.
+3. ~~**Find tests by filename.**~~ — Eng — **Done 2027-01-01** in PR #2 (`6f0369a`). This unblocks item 4.
+   *Correction:* the 9 files below were never orphaned. Other test files import them, so they already ran. The real gap was a hand-kept list that left them out. Original scope: add these 9 files to `test` and `verify`: `piano-ear-search-{gather-contract,input,preferences,session}`, `piano-pitch-{markers,names,rim,visual-settings}`, `piano-screen-keyboard`. Prefer a glob over the hand-maintained list. The glob must leave `tests/rendered-html.test.mjs` out of `test`, because it needs a finished build; it stays in `test:render`, which runs after the build.
    *Done when:* `pnpm test` runs every `tests/*.test.*` file except the render suite, and `pnpm verify` runs the render suite after building.
-   *Result:* `pnpm test` runs 700 tests in 53 files; `pnpm verify` adds the 2 render tests after the build (702 in 54 files).
+   *Result:* `pnpm test` finds all 53 non-render files. It makes 700 runs of 627 distinct cases, because the old imports now run some files twice. `pnpm verify` adds the 2 render tests after the build (702 runs of 629 cases).
+3a. **Stop running tests twice.** — Eng
+   Remove the test-to-test side-effect imports in `tests/accessibility-contract.test.mjs`, `tests/piano-ear-search-model.test.ts` and `tests/piano-ear-search-session.test.ts`, now that filename discovery finds those files.
+   *Done when:* `pnpm test` reports 627 tests (each case once), `pnpm verify` reports 629 including render, and nothing fails.
 4. **Add a CI check on pull requests.** — Eng
    A workflow that runs `pnpm lint` and `pnpm verify` on `pull_request` and before the Pages deploy.
    *Done when:* a PR shows the check, and a deliberately failing test fails it. Depends on 2 (3 is done).
@@ -29,9 +32,9 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 7. ~~**Refresh `roadmap.md` and README.**~~ — Eng (docs only) — **Done 2027-01-01** in PR #3 (`cbe4650`).
    - Mark v1.0 and the Q10 gates as dropped (2027-01-01) rather than pending.
    - Add Absolute Pitch, Anchor Drill, Immersion v2, Color & Texture, hum tracking and the kiosk to the project state.
-   - `roadmap.md:212` says Vitest; tests use `node --test`. `roadmap.md:204` says "React with Vite"; the build is vinext running on Vite (`vite.config.ts`), so name vinext there. (ADR 0001 already says vinext.)
+   - `roadmap.md:212` says Vitest; tests use `node --test`. `roadmap.md:204` said "React with Vite"; the build is vinext running on Vite (`vite.config.ts`), so name vinext there (PR #3 did, now line 209). (ADR 0001 already says vinext.)
    - Fix drifted line references in `docs/anchor-drill-design.md`.
-   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vitest' roadmap.md README.md docs/architecture/` finds nothing and `roadmap.md:204` names vinext; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
+   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `git grep -ni vitest -- roadmap.md README.md docs/architecture/` finds nothing; the "Working technology decisions" section of `roadmap.md` names vinext (at line 209 since PR #3); every project script the README runs as `pnpm <script>` exists in `package.json` `scripts` and runs (built-ins such as `pnpm install` excluded); every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
 
 7a. **Drop the build's dependency on Sites metadata.** — Eng
    Remove `build/sites-vite-plugin.ts`, its use in `vite.config.ts` and `.openai/hosting.json`, if nothing the Pages build needs depends on them.
