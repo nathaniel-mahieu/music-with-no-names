@@ -17,7 +17,7 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 3a. **Stop running tests twice.** — Eng
    Remove the test-to-test side-effect imports in `tests/accessibility-contract.test.mjs`, `tests/piano-ear-search-model.test.ts` and `tests/piano-ear-search-session.test.ts`, now that filename discovery finds those files.
    *Done when:* `pnpm test` reports 627 tests (each case once), `pnpm verify` reports 629 including render, and nothing fails.
-4. **Add a CI check on pull requests.** — Eng
+4. ~~**Add a CI check on pull requests.**~~ — Eng — **Done 2027-01-01** in PR #6 (`750e9ee`). The first Pages run after the merge ran checks → build → deploy, and all three passed.
    A workflow that runs `pnpm lint` and `pnpm verify` on `pull_request` and before the Pages deploy.
    *Done when:* a PR shows the check, and a deliberately failing test fails it. Items 2 and 3 are done.
 
