@@ -11,8 +11,8 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
    *Done when:* `pnpm lint` exits 0 with no rules disabled, and `pnpm verify` still passes.
 3. **Wire the orphaned tests.** — Eng
-   Add these 9 files (73 tests, all passing) to `test` and `verify`: `piano-ear-search-{gather-contract,input,preferences,session}`, `piano-pitch-{markers,names,rim,visual-settings}`, `piano-screen-keyboard`. Prefer a glob over the hand-maintained list.
-   *Done when:* `pnpm test` runs every `tests/*.test.*` file.
+   Add these 9 files (73 tests, all passing) to `test` and `verify`: `piano-ear-search-{gather-contract,input,preferences,session}`, `piano-pitch-{markers,names,rim,visual-settings}`, `piano-screen-keyboard`. Prefer a glob over the hand-maintained list. The glob must leave `tests/rendered-html.test.mjs` out of `test`, because it needs a finished build; it stays in `test:render`, which runs after the build.
+   *Done when:* `pnpm test` runs every `tests/*.test.*` file except the render suite, and `pnpm verify` runs the render suite after building.
    *Status:* in review on PR #2 (STU-30, review STU-39). On `069ed32` it runs 700 tests before build and 702 with render, across all 54 files.
 4. **Add a CI check on pull requests.** — Eng
    A workflow that runs `pnpm lint` and `pnpm verify` on `pull_request` and before the Pages deploy.
@@ -24,19 +24,21 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
    Board changes the repo setting. Eng then retargets `.github/workflows/deploy-pages.yml` from `codex/ratio-lab-v0-1` to `main`. Waits for the board because it changes what deploys.
    *Done when:* a push to `main` deploys Pages and the old branch no longer triggers it.
 6. **Retire Sites hosting.** — Eng
-   Remove or mark retired `.openai/hosting.json` and the Sites wording in ADR 0001 and `docs/anchor-drill-design.md`. (The local `sites` git remote is the board's to remove.) Add an ADR: GitHub Pages is the only host.
+   Remove or mark retired `.openai/hosting.json` and the Sites wording in `docs/architecture/0001-stack-and-rendering.md:16`. (The "render sites" in `docs/anchor-drill-design.md` are places in the UI, not the host, so leave them.) (The local `sites` git remote is the board's to remove.) Add an ADR: GitHub Pages is the only host.
    *Done when:* no doc describes Sites as live.
 7. **Refresh `roadmap.md` and README.** — Eng (docs only)
    - Mark v1.0 and the Q10 gates as dropped (2027-01-01) rather than pending.
    - Add Absolute Pitch, Anchor Drill, Immersion v2, Color & Texture, hum tracking and the kiosk to the project state.
-   - ADR 0001 and the roadmap still say Vite/Vitest; the repo uses vinext and `node --test`.
+   - `roadmap.md:204` and `:212` still say Vite and Vitest; the repo uses vinext and `node --test`. (ADR 0001 already says vinext.)
    - Fix drifted line references in `docs/anchor-drill-design.md`.
-   *Done when:* each names the current state.
+   *Done when:* `roadmap.md` marks v1.0 and each of Q10.3, Q10.5, Q10.8 and Q10.9 as dropped on 2027-01-01; `grep -niE 'vite|vitest' roadmap.md README.md docs/` finds nothing; every `pnpm` command in the README exists in `package.json` and runs; every relative link in `README.md`, `roadmap.md` and `docs/` resolves; and every `file:line` reference in `docs/anchor-drill-design.md` points at the symbol it names.
 
 ## Proposed features (not yet authorised)
 
 8. **Anchor Drill Rework A: Immersion predict mode.** — Eng (`docs/anchor-drill-design.md` §2)
+   *Done when:* with the predict-mode setting on (default off), Immersion hides the interval label in all three UI spots and both spoken summaries until the learner answers on the thirteen-chip strip plus direction toggle; the answer reveals the label, and the next attack hides it again. With the setting off, nothing changes.
 9. **Anchor Drill Rework B: Sound Finder single-landing frames.** — Eng (`docs/anchor-drill-design.md` §3)
+   *Done when:* a `one-note` time span steps through the attacks inside the current half-bar one landing at a time, and reference playback for each landing plays that single cue plus its carries through the existing synthesis path.
 
 ## Parked
 

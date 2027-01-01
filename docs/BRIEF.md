@@ -21,7 +21,8 @@ An in-browser music-learning lab. It teaches music through sound itself (frequen
 | Journey, Acoustic Microscope, Recording Lab | Private local recording import, worker analysis and correctable hypotheses |
 | Experience Atlas, Personal Lens | A versioned landmark atlas and a local, deletable personal response terrain |
 | Voice | Microphone pitch coach (audio is not recorded or uploaded) |
-| **Piano** (where most recent work happened) | Silent MIDI companion with many lenses: Immersion / Resonance Sky, Research HUD, Scale Gravity, Scale Quality, Sight Shapes, EchoKey, Score Flow (MusicXML import plus play-along), **Sound Finder** (untimed ear search over a hidden score, currently v2.34), **Absolute Pitch**, **Anchor Drill** (spaced pitch recall) and **Color & Texture** |
+| **Piano** (where most recent work happened) | Silent MIDI companion with many lenses: Immersion / Resonance Sky, Research HUD, Scale Gravity, Scale Quality, Sight Shapes, EchoKey, Score Flow (MusicXML import plus play-along), **Sound Finder** (untimed ear search over a hidden score, currently v2.34), **Absolute Pitch**, and **Anchor Drill** (spaced pitch recall) |
+| Color & Texture | Its own lab under More → Pitch relationships, not a Piano lens: an authored demo of overlapping notes shown as colour and texture |
 | **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Sound Finder, with tabs for Immersion, Absolute Pitch and Interval Glow, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
 | Site-wide pitch visuals | Grand-staff glow, edge rim, note-name flash and live hum tracking |
 | Technical Notes | Implementation and model reference, model cards and the pitch-colour appendix |
@@ -36,7 +37,7 @@ Relations first and labels second. No "consonance meter" or goodness score. Unce
 
 - **Priority: the piano trainer.** Piano Lab, Sound Finder, Immersion, Absolute Pitch and Interval Glow, driven by a MIDI keyboard.
 - **Kept, not the focus:** the original ratio, ear, harmony, rhythm and recording labs for "a curious listener … without needing prior music theory knowledge."
-- The piano work uses note names and staff notation on purpose. The "no names" principle still governs the original labs; it no longer limits the piano trainer.
+- The piano work uses note names and staff notation on purpose. *Interpretation, not a board statement:* because Q1 kept both paths and put piano first, we read the "no names" principle as governing the original labs and not limiting the piano trainer. The board can correct this.
 
 ## What "done" means
 
@@ -55,7 +56,7 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 7. The visual demo runs without a MIDI device.
 8. The desktop Piano Lab and the phone Sound Finder still work on their own URLs.
 
-The code for all eight landed in `7b8aa91` and is live on Pages. What is left is the hardware test on the actual tablet (steps 4–5 of `docs/sound-finder-tablet.md`), which only Nathaniel can run.
+**Shipped software vs. tablet setup.** `7b8aa91` ships the software: the kiosk, phone and desktop routes, the offline service worker, the visual demo, the **Sound Finder only** setting and manual Refresh. Pages deployed it; the three URLs and the service worker return HTTP 200. Several criteria also depend on setup that is not software, all in `docs/sound-finder-tablet.md`: boot launch needs the tablet enrolled as a managed dedicated Android device (step 2, criterion 1); MIDI needs a first online visit and Chrome's MIDI permission (step 3, criterion 4); offline start needs that visit to finish saving the cache (step 5, criterion 5). None of the eight has been checked on the real tablet. Progress across tool switches (6) and the independent desktop and phone routes (8) also still need a hands-on check.
 
 ## Current health (verified 2027-01-01 at `7b8aa91`)
 
@@ -64,7 +65,7 @@ The code for all eight landed in `7b8aa91` and is live on Pages. What is left is
 - **9 test files (73 tests) are not wired into any script.** They pass when run directly.
 - **`pnpm lint`: fails with 4 errors** (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
 - **CI does not run tests or lint.** The only workflow builds and deploys Pages on push to `codex/ratio-lab-v0-1`.
-- Until PR #1, no GitHub issues or pull requests had been opened. All work went straight to the default branch.
+- Until PR #1, no GitHub issues or pull requests had been opened. Commits landed on the default branch, apart from the Sites source history merged in `7c63242` (2026-10-11).
 
 ## Board answers (2027-01-01)
 
