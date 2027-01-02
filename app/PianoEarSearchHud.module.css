@@ -1785,6 +1785,11 @@
   .kioskBar .kioskPlay > button { padding-inline: 14px; }
   .kioskBar > .revealButton { grid-column: 2; }
 }
+/* Hum, MIDI and the menu share the bar, so below 900 px the main action says
+   just "Play" and never runs into Reveal, with MIDI on or off. */
+@media (max-width: 900px) {
+  .kioskBar .playRest { display: none; }
+}
 /* Phone-width kiosk: Play and Reveal share what MIDI and the menu leave,
    side by side and never overlapping. */
 @media (max-width: 480px) {
@@ -1792,8 +1797,6 @@
   .kioskBar .kioskPlay { min-width: 0; }
   .kioskBar .kioskPlay > button { min-width: 0; max-width: 100%; gap: 6px; padding-inline: 10px; font-size: .84rem; }
   .kioskBar > .revealButton { padding-inline: 10px; font-size: .84rem; }
-  /* Hum shares the bar, so the main action says just "Play" here. */
-  .kioskBar .playRest { display: none; }
 }
 
 /* Kiosk menu: Reset, Demo and Settings, one per row, above the tool list. */
@@ -1825,7 +1828,7 @@
 .kioskCompass .intervalChannel .cueGlyph { justify-self: end; }
 .kioskCompass .collectionChannel .cueGlyph { font-size: inherit; }
 :global([data-piano-kiosk]) .kioskCompass .collectionChannel .cueGlyph { font-size: clamp(2.4rem, 3vw, 3.1rem); }
-.hintIcon[data-icon="direction"] g { transition: transform 260ms ease; transform-origin: 24px 24px; }
+/* The arrow turns through its transform attribute, which already names its pivot (24, 24). */
 
 /* The tiles breathe slowly, a little out of step with each other. */
 .kioskCompass article {

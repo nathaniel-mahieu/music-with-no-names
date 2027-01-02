@@ -61,7 +61,7 @@ import { recordSongFinds, songFindsKey, type SongFinds } from "@/lib/sound-finde
 import { chordHint, directionHint, intervalHint, octaveHint, PLAY_TO_START, scaleHint, type Hint } from "@/lib/sound-finder-hints";
 import { configureSafetyCompressor, loudnessControlGain } from "@/lib/audio-level";
 import { frequencyFromMidi } from "@/lib/piano-model";
-import { DEFAULT_SOUND_FINDER_SOUND, parseSoundFinderSound, scheduleSoundFinderNote, SOUND_FINDER_SOUND_STORAGE_KEY, SOUND_FINDER_SOUNDS, type SoundFinderSoundId } from "@/lib/sound-finder-voice";
+import { DEFAULT_SOUND_FINDER_SOUND, parseSoundFinderSound, scheduleLegacyTriangleNote, scheduleSoundFinderNote, SOUND_FINDER_SOUND_STORAGE_KEY, SOUND_FINDER_SOUNDS, type SoundFinderSoundId } from "@/lib/sound-finder-voice";
 import { parseStoredScoreFlowSource, SCORE_FLOW_HISTORY_STORAGE_KEY, SCORE_FLOW_STORAGE_KEY } from "@/lib/score-flow-storage";
 import { rearmEarSearchTracker } from "@/lib/piano-ear-search-session";
 import { freshEarSearchAttacks, receivedEarSearchAttacks } from "@/lib/piano-ear-search-input";
@@ -311,7 +311,7 @@ function HintIcon({ kind, pointing = "neutral" }: { kind: HintIconKind; pointing
     {kind === "octave" ? <>
       <path d="M14 7v34M7 14l7-7 7 7M7 34l7 7 7-7" />
       <text x="26" y="29" fill="currentColor" stroke="none" fontSize="13" fontWeight="800" fontStyle="italic" fontFamily="inherit">8va</text>
-    </> : kind === "direction" ? <g transform={pointing === "down" ? "rotate(180 24 24)" : pointing === "neutral" ? "rotate(45 24 24)" : undefined}>
+    </> : kind === "direction" ? <g data-pointing={pointing} transform={pointing === "down" ? "rotate(180 24 24)" : pointing === "neutral" ? "rotate(45 24 24)" : undefined}>
       <path d="M24 41V8M12 20L24 8l12 12" strokeWidth="3.6" />
     </g> : kind === "interval" ? <>
       <path d="M11 16V9h26v7" />
@@ -441,6 +441,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   const [referenceVolume, setReferenceVolume] = useState(88);
   // The voice of the hidden phrase and the ear hints; the piano is the default.
   const [sound, setSound] = useState<SoundFinderSoundId>(DEFAULT_SOUND_FINDER_SOUND);
+  // Only the kiosk and phone views offer the Sound setting (STU-321).
+  const soundChoice = isStandalone || kiosk ? sound : null;
   const [phase, setPhase] = useState<SearchPhase>("ready");
   const [hasHeard, setHasHeard] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -611,8 +613,10 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     const task = window.setTimeout(() => {
       try { setClusterWindow(parseEarSearchChordWindow(window.sessionStorage.getItem(EAR_SEARCH_GATHER_STORAGE_KEY))); }
       catch { /* The forgiving default also works when browser storage is blocked. */ }
-      try { setSound(parseSoundFinderSound(window.sessionStorage.getItem(SOUND_FINDER_SOUND_STORAGE_KEY))); }
-      catch { /* The piano default also works when browser storage is blocked. */ }
+      if (isStandalone || kiosk) {
+        try { setSound(parseSoundFinderSound(window.sessionStorage.getItem(SOUND_FINDER_SOUND_STORAGE_KEY))); }
+        catch { /* The piano default also works when browser storage is blocked. */ }
+      }
       if (kiosk) {
         try { setShowFoundNotes(window.sessionStorage.getItem(FOUND_NOTES_STORAGE_KEY) === "1"); }
         catch { /* Off by default when storage is blocked. */ }
@@ -628,7 +632,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       }
     }, 0);
     return () => window.clearTimeout(task);
-  }, [installScore, isDemo, kiosk]);
+  }, [installScore, isDemo, isStandalone, kiosk]);
 
   const onFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -931,7 +935,9 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
         cue.notes.forEach((note) => {
           const start = audioStart + (cue.onsetMs + note.onsetOffsetMs) / 1_000;
           const duration = Math.max(.14, note.durationMs / 1_000);
-          const stop = scheduleSoundFinderNote(context!, master!, sound, frequencyFromMidi(note.midi), start, duration, voiceGain);
+          // The Sound setting is for the kiosk and phone; the main lab keeps its triangle voice.
+          const stop = soundChoice ? scheduleSoundFinderNote(context!, master!, soundChoice, frequencyFromMidi(note.midi), start, duration, voiceGain)
+            : scheduleLegacyTriangleNote(context!, master!, frequencyFromMidi(note.midi), start, duration, voiceGain, .08);
           latestStop = Math.max(latestStop, stop + .04);
         });
       });
@@ -982,7 +988,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       if (audioMasterRef.current === master) audioMasterRef.current = null;
       beginProbeSearch("Reference playback could not start. Silent probing is ready; check audio permission if you want to listen.");
     }
-  }, [beginProbeSearch, captureProbeBoundary, clearFutureEchoes, frozen, kiosk, onResumeCapture, referencePlan, referenceVolume, score, searchLandings, sound, stopAudio, targetLandings.length, timeSpan, tooDense, twoHand, voice]);
+  }, [beginProbeSearch, captureProbeBoundary, clearFutureEchoes, frozen, kiosk, onResumeCapture, referencePlan, referenceVolume, score, searchLandings, soundChoice, stopAudio, targetLandings.length, timeSpan, tooDense, twoHand, voice]);
 
   const playAttackHint = useCallback(async (landing: EarSearchLanding, timelineIndex: number) => {
     if (phase === "playing" || !landing.notes.length) return;
@@ -1011,7 +1017,10 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       master.gain.setValueAtTime(referenceGain(referenceVolume), now);
       master.connect(compressor).connect(context.destination);
       const voiceGain = .72 / Math.sqrt(Math.max(1, landing.notes.length));
-      landing.notes.forEach((note) => scheduleSoundFinderNote(context!, master!, sound, frequencyFromMidi(note), start, stop - start, voiceGain));
+      landing.notes.forEach((note) => {
+        if (soundChoice) scheduleSoundFinderNote(context!, master!, soundChoice, frequencyFromMidi(note), start, stop - start, voiceGain);
+        else scheduleLegacyTriangleNote(context!, master!, frequencyFromMidi(note), start, stop - start, voiceGain, .09);
+      });
       setAuditioningAttackId(landing.id);
       setAudioNotice(`Ear hint: hidden attack ${timelineIndex + 1} sounded. Search progress did not change.`);
       audioTimerRef.current = window.setTimeout(() => {
@@ -1030,7 +1039,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       setAuditioningAttackId(null);
       setAudioNotice("The selected attack hint could not play. Check this site's audio permission and try again.");
     }
-  }, [disposeAudio, phase, referenceVolume, sound]);
+  }, [disposeAudio, phase, referenceVolume, soundChoice]);
 
   const memoryTargetIndex = Math.min(tracker?.matchedLandings ?? 0, Math.max(0, searchLandings.length - 1));
   const memoryTargetId = searchLandings[memoryTargetIndex]?.id;
@@ -1175,12 +1184,12 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
         <label><span>Hints</span><select value={hintMode} onChange={(event) => setHintMode(event.target.value as HintMode)}><option value="compass">{isStandalone || kiosk ? "Compass" : "Beginner compass"}</option><option value="blind">Progress only</option></select></label>
       </div>;
   const soundControls = <>
-        <label><span>Sound</span><select value={sound} aria-label="Sound Finder sound" onChange={(event) => {
+        {soundChoice ? <label><span>Sound</span><select value={sound} aria-label="Sound Finder sound" onChange={(event) => {
           const next = parseSoundFinderSound(event.target.value);
           setSound(next);
           try { window.sessionStorage.setItem(SOUND_FINDER_SOUND_STORAGE_KEY, next); }
           catch { /* The choice still works in memory without storage. */ }
-        }}>{SOUND_FINDER_SOUNDS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+        }}>{SOUND_FINDER_SOUNDS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label> : null}
         <label><span>{isStandalone || kiosk ? "Volume" : "Frame + hint level"} · {referenceVolume}%</span><input type="range" min={0} max={100} value={referenceVolume} aria-label="Sound Finder frame and hint level" aria-valuetext={`${referenceVolume} percent`} onChange={(event) => { const value = Number(event.target.value); setReferenceVolume(value); const context = audioContextRef.current; const master = audioMasterRef.current; if (context && master && context.state !== "closed") master.gain.setTargetAtTime(referenceGain(value), context.currentTime, .025); }} /></label>
         <label><span>Tempo · {tempoPercent}%</span><input type="range" min={45} max={100} step={1} value={tempoPercent} aria-label="Hidden phrase tempo" aria-valuetext={`${tempoPercent} percent of score tempo`} onChange={(event) => { prepareTargetChange(); setTempoPercent(Number(event.target.value)); }} /></label>
         {gathersTexture ? <label title="Time from the first played key, separate from live HUD grouping. Saved for this tab; rhythm is not graded."><span>Chord gather</span><select value={clusterWindow} onChange={(event) => changeGatherWindow(parseEarSearchChordWindow(event.target.value))}>{EAR_SEARCH_CHORD_WINDOWS.map((windowMs) => <option key={windowMs} value={windowMs}>{windowMs === 300 ? "Close" : windowMs === 600 ? "Forgiving" : "Slow build"} · {windowMs} ms</option>)}</select></label> : null}
@@ -1404,8 +1413,9 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     data-active={Boolean(feedback) && !blind} data-primary={primary} aria-current={primary ? "step" : undefined} data-found-flash={foundFlash} data-tertiary={tertiary || undefined}>
     <b className={styles.cueGlyph} aria-hidden="true">{icon}</b>
     <span>{label}{primary ? <em className={styles.nextMove}>Next move</em> : null}</span>
-    <strong>{blind ? "Hidden" : cue.title}</strong>
-    {blind || cue.body ? <small>{blind ? "Hints are off in Progress only." : cue.body}</small> : null}
+    {/* Before the first try every card says "Play a note to start", with hints on or off. */}
+    <strong>{blind && feedback ? "Hidden" : cue.title}</strong>
+    {(blind && feedback) || cue.body ? <small>{blind && feedback ? "Hints are off in Progress only." : cue.body}</small> : null}
   </article>;
   const pointing = chordCountMismatch || blind ? "neutral" : feedback?.pitchDirection === "higher" ? "up" : feedback?.pitchDirection === "lower" ? "down" : "neutral";
   // The one place that says whether the current sound is found: the centre.

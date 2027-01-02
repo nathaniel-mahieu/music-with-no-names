@@ -109,8 +109,8 @@
 .taperedNote { width: min(76vw, 1100px); height: calc(1.05 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
 .notes > span > .quarterNote { left: var(--pitch-staff-note-x); width: calc(4.6 * var(--pitch-staff-step-size)); height: calc(16 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
 .quarterStem { fill: none; stroke: var(--pitch-glow-color); stroke-width: .15; stroke-linecap: round; }
-/* In staff steps (the SVG is drawn one unit per step): the flash line weight. */
-.quarterLedger { stroke: var(--pitch-staff-ink); stroke-width: .12; }
+/* Same weight as the flash lines, in screen pixels rather than SVG units. */
+.quarterLedger { stroke: var(--pitch-staff-ink); stroke-width: var(--pitch-flash-line-weight); vector-effect: non-scaling-stroke; }
 .quarterAccidental { font-family: "Noto Music", "Apple Symbols", serif; font-size: 2.4px; }
 .notehead { width: calc(1.4 * var(--pitch-staff-step-size)); height: calc(.95 * var(--pitch-staff-step-size)); border-radius: 50%; background: var(--pitch-glow-color); transform: translate(-50%, -50%) rotate(-18deg) !important; }
 .ledger { width: calc(3.2 * var(--pitch-staff-step-size)); height: var(--pitch-flash-line-weight); background: var(--pitch-staff-ink); }

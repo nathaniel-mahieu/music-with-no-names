@@ -279,3 +279,21 @@ test("a Visuals change clears the kiosk ledger and staff flashes with the page's
   const layer = await readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8");
   assert.match(layer, /for \(const ref of \[flashRef, ledgerRef\]\) ref\.current\?\.getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation\.cancel\(\)\);\s*\}, \[settings\]\);/);
 });
+
+test("STU-321 review fixes: arrow pivot, compact Play, Sound scoped to kiosk and phone, Progress only first screen", async () => {
+  const source = await readHud();
+  const css = await readFile(new URL("../app/PianoEarSearchHud.module.css", import.meta.url), "utf8");
+  // One pivot for the direction arrow: the transform attribute names (24, 24); CSS adds none.
+  assert.match(source, /transform=\{pointing === "down" \? "rotate\(180 24 24\)" : pointing === "neutral" \? "rotate\(45 24 24\)" : undefined\}/);
+  assert.doesNotMatch(css, /\.hintIcon[^{]*\{[^}]*transform-origin/);
+  // Hum shares the bar: "Play" alone below 900 px, with MIDI on or off.
+  assert.match(css, /@media \(max-width: 900px\) \{\s*\.kioskBar \.playRest \{ display: none; \}/);
+  // The Sound setting, its saved choice and the piano voice belong to the kiosk and phone only.
+  assert.match(source, /const soundChoice = isStandalone \|\| kiosk \? sound : null;/);
+  assert.match(source, /\{soundChoice \? <label><span>Sound<\/span>/);
+  assert.match(source, /if \(isStandalone \|\| kiosk\) \{\s*try \{ setSound\(parseSoundFinderSound/);
+  assert.equal(source.match(/scheduleLegacyTriangleNote\(/g)?.length, 2, "the main lab's phrase and hint keep the triangle voice");
+  assert.doesNotMatch(source, /scheduleSoundFinderNote\(context!, master!, sound,/);
+  // Progress only: "Play a note to start" before the first try, then hints stay hidden.
+  assert.match(source, /<strong>\{blind && feedback \? "Hidden" : cue\.title\}<\/strong>/);
+});

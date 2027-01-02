@@ -92,7 +92,8 @@ test("the flashing staff holds at full strength for as long as the notes (STU-32
   assert.match(css, /\.foregroundStaff > i \{\s*height: var\(--pitch-flash-line-weight\);/);
   assert.match(css, /\.staff \{ z-index: 0; color: var\(--pitch-staff-ink, #c5ccd8\); \}/);
   assert.match(css, /\.ledger \{[^}]*height: var\(--pitch-flash-line-weight\); background: var\(--pitch-staff-ink\);/);
-  assert.match(css, /\.quarterLedger \{ stroke: var\(--pitch-staff-ink\); stroke-width: \.12; \}/);
+  // Quarter-note ledgers: the same px weight as the staff, not SVG units that shrink below 2 px.
+  assert.match(css, /\.quarterLedger \{ stroke: var\(--pitch-staff-ink\); stroke-width: var\(--pitch-flash-line-weight\); vector-effect: non-scaling-stroke; \}/);
   // The faint baseline keeps 1 px lines.
   assert.match(css, /\.staff > i \{[^}]*height: 1px;/);
 });

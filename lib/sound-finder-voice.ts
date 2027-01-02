@@ -85,3 +85,23 @@ export function scheduleSoundFinderNote(context: BaseAudioContext, destination: 
   }
   return stop;
 }
+
+/**
+ * The main Piano Lab's original voice: one triangle wave with a flat hold.
+ * Kept unchanged because the Sound setting is for the kiosk and phone only.
+ * `tail` is how long before the end the fade starts.
+ */
+export function scheduleLegacyTriangleNote(context: BaseAudioContext, destination: AudioNode, frequency: number, start: number, duration: number, gain: number, tail: number) {
+  const oscillator = context.createOscillator();
+  const envelope = context.createGain();
+  oscillator.type = "triangle";
+  oscillator.frequency.setValueAtTime(frequency, start);
+  envelope.gain.setValueAtTime(.0001, start);
+  envelope.gain.exponentialRampToValueAtTime(gain, start + .014);
+  envelope.gain.setValueAtTime(gain, start + Math.max(.04, duration - tail));
+  envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+  oscillator.connect(envelope).connect(destination);
+  oscillator.start(start);
+  oscillator.stop(start + duration + .04);
+  return start + duration + .04;
+}
