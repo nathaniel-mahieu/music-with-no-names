@@ -61,10 +61,10 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
       </button>
       <HumMonitorToggle />
       <PitchVisualSettingsMenu />
-      <button type="button" aria-label="Practice settings" aria-haspopup="dialog" onClick={openSettings}>
+      <button type="button" aria-label="Kiosk settings" aria-haspopup="dialog" onClick={openSettings}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
-        </svg><span>Settings</span>
+        </svg><span>Kiosk settings</span>
       </button>
       <button type="button" aria-label="Refresh" title="Restart practice" onClick={() => window.location.reload()}>
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -73,7 +73,7 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
       </button>
     </div>
     <dialog ref={settings} className="kiosk-settings" aria-labelledby="kiosk-settings-title">
-      <header><h2 id="kiosk-settings-title">Practice settings</h2>
+      <header><h2 id="kiosk-settings-title">Kiosk settings</h2>
         <button type="button" onClick={() => settings.current?.close()}>Done</button>
       </header>
       <p role="status">{message}</p>

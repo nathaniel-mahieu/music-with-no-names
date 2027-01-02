@@ -127,6 +127,17 @@ function FinderSettings({ children }: { children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  // Fit the open panel between its top edge and the bottom of the screen;
+  // on short screens it scrolls inside instead of hiding its last row.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const fit = () => { panel.style.maxHeight = `${Math.max(160, window.innerHeight - panel.getBoundingClientRect().top - 8)}px`; };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const closeOutside = (event: PointerEvent) => {
@@ -150,7 +161,7 @@ function FinderSettings({ children }: { children: ReactNode }) {
         <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
       </svg>Settings<span aria-hidden="true">{open ? "▲" : "▼"}</span>
     </button>
-    <div id={panelId} role="group" aria-label="Sound Finder settings" className={styles.finderSettingsPanel} hidden={!open}>{children}</div>
+    <div ref={panelRef} id={panelId} role="group" aria-label="Sound Finder settings" className={styles.finderSettingsPanel} hidden={!open}>{children}</div>
   </div>;
 }
 
@@ -366,6 +377,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   const demoButtonRef = useRef<HTMLButtonElement | null>(null);
   const [imported, setImported] = useState<ImportedMusicXmlScore | null>(() => isDemo || isStandalone || kiosk ? parseMusicXml(ORBIT_STUDY_MUSICXML, DEMO_FILE_NAME) : null);
   const [score, setScore] = useState<SheetMusicScore | null>(() => imported ? normalizeImportedMusicXmlScore(imported) : null);
+  // True only while the built-in score is loaded, whatever an import is called.
+  const [builtInScore, setBuiltInScore] = useState(() => imported !== null);
   const [fileState, setFileState] = useState<"empty" | "loading" | "ready" | "error">("empty");
   const [fileNotice, setFileNotice] = useState("Scores stay in this browser tab. Sound Finder also opens the last score used in Score Flow.");
   // Kiosk and phone views open on a longer phrase. The visual demo keeps the
@@ -522,6 +535,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     stopAudio("Score ready. Start probing now, or listen to the hidden reference.");
     setImported(nextImported);
     setScore(normalized);
+    setBuiltInScore(xml === ORBIT_STUDY_MUSICXML);
     setFileState("ready");
     setFileNotice(`${nextImported.measureCount} measures available locally. Targets stay hidden until you reveal them.`);
     setChunkIndex(0);
@@ -992,7 +1006,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   }}>{isStandalone ? "Demo" : "Show visual demo"}</button>;
   // Kiosk and phone views call the built-in score "Demo piece", not its working title.
   const compact = isStandalone || kiosk;
-  const scoreTitle = compact && imported?.fileName === DEMO_FILE_NAME ? "Demo piece" : imported?.title ?? "";
+  const scoreTitle = compact && builtInScore ? "Demo piece" : imported?.title ?? "";
   const scorePicker = <label htmlFor="ear-search-upload" className={styles.scoreUpload} title="Open MusicXML: .mxl, .musicxml, or .xml. Your current score stays loaded until the replacement is ready." data-loading={fileState === "loading"}>
     <span>{fileState === "loading" ? "Reading score…" : score ? "Change score" : "Choose score"}</span>
     <input id="ear-search-upload" aria-label={score ? "Change score" : "Choose score"} type="file" accept=".mxl,.musicxml,.xml,application/vnd.recordare.musicxml,application/vnd.recordare.musicxml+xml,application/xml,text/xml" onChange={onFileChange} disabled={fileState === "loading"} />
@@ -1224,14 +1238,14 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       <div className={styles.identity}><span>Sound Finder · Visual demo</span><h3 id="ear-search-title">{compact ? scoreTitle : imported.title}</h3></div>
       {demoControls}
     </header> : <header className={cx(styles.commandDeck, kiosk && styles.kioskDeck)}>
-      {kiosk ? <div className={styles.identity}><span>Sound Finder</span><h3 id="ear-search-title">{scoreTitle}</h3></div>
+      {kiosk ? <div className={styles.identity}><span>Sound Finder</span><h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3></div>
       : <div className={styles.identity}><span>{twoHand ? "Sound Finder · two-staff path" : "Sound Finder · untimed score phrase"}</span><h3 id="ear-search-title" title={`${imported.title} · ${imported.fileName}`}>{imported.title}</h3><p title="Start numbers mark fixed half-bar positions. Changing the window length keeps the same starting point.">Start {chunk ? formatEarSearchFrameStart(chunk) : "—"} · {timeSpanLabel(timeSpan)} window{clippedAtScoreEnd ? " · ends at score end" : ""} · {twoHand ? "staff route visible · pitch locked" : "pitch locked · pending staff hidden"}</p>{scorePicker}</div>}
       {kiosk ? null : searchControls}
       <div className={styles.transport}>
       {frameStepper}
         {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}>Stop</button> : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}>{hasHeard ? "Hear whole frame again" : "Hear hidden phrase"}</button>}
         {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset probes"}</button> : null}
-        {kiosk ? <>{revealButton}<FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div><div className={styles.settingsScore}><span>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings></> : null}
+        {kiosk ? <>{revealButton}<FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div><div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings></> : null}
       </div>
     </header>}
 

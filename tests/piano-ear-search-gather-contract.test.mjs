@@ -152,5 +152,5 @@ test("kiosk Sound Finder keeps every setting in one closed Settings panel and hi
     "the kiosk panel holds both the search and the sound controls");
   assert.match(source, /\{kiosk \? null : searchControls\}/, "the kiosk deck does not also show the search controls");
   assert.match(source, /\{!isDemo && !kiosk && <footer className=\{styles\.footerDeck\}>/, "the kiosk has no footer of sound controls");
-  assert.match(source, /compact && imported\?\.fileName === DEMO_FILE_NAME \? "Demo piece"/, "kiosk and phone call the built-in score Demo piece");
+  assert.match(source, /compact && builtInScore \? "Demo piece"/, "kiosk and phone call the built-in score Demo piece");
 });
