@@ -50,3 +50,13 @@ test("kiosk Absolute Pitch has a cold check without feedback and one with feedba
     "both checks play the same 24 tones");
   assert.match(hud, /\{kiosk \? <h3 className="sr-only" id="piano-absolute-pitch-title">/, "the kiosk tab names the tool, so the big heading steps aside");
 });
+
+test("every kiosk tab draws the bright kiosk staff, not only Sound Finder (STU-33)", async () => {
+  const [lab, hud, css] = await Promise.all([read("PianoLab.tsx"), read("PianoEarSearchHud.tsx"), read("sound-finder/kiosk/kiosk.css")]);
+  // Sound Finder mounts its own layer (with found chords); it renders nothing while another tab shows.
+  assert.match(hud, /\{kiosk \? <KioskStaffLayer slots=\{foundSlots\}/);
+  // So the lab mounts the same layer for Interval Glow, Immersion and Absolute Pitch.
+  assert.match(lab, /\{kiosk && !isEarSearchFocus \? <KioskStaffLayer slots=\{\[\]\} showFound=\{false\} \/> : null\}/);
+  // With the layer on screen, the page staff's dim lines and font clefs step aside.
+  assert.match(css, /body:has\(> \[data-kiosk-staff-layer\]\) \[data-pitch-staff\] > :is\(i, span\) \{ visibility: hidden; \}/);
+});

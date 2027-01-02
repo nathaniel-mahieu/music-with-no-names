@@ -208,8 +208,8 @@
   .kiosk-toolbar .kiosk-hum > div > button { padding-inline: 10px; }
 }
 
-/* Sound Finder draws its own staff lines and vector clefs (KioskStaffLayer),
-   so the page staff's lines and font clefs step aside while it is on screen. */
+/* Every kiosk tab draws its own staff lines and vector clefs (KioskStaffLayer),
+   so the page staff's dim lines and font clefs step aside. */
 body:has(> [data-kiosk-staff-layer]) [data-pitch-staff] > :is(i, span) { visibility: hidden; }
 /* Keep the played note's marker clear of the full-size treble clef. */
 body:has(> [data-kiosk-staff-layer]) { --pitch-staff-note-x: calc(clamp(8px, 3.4vw, 68px) + 13 * var(--pitch-staff-step-size)); }
