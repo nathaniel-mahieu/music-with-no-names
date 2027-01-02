@@ -64,11 +64,11 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 
 After the [Pages deployment](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53256721898) of [PR #16](https://github.com/nathaniel-mahieu/music-with-no-names/pull/16) (`f7a53a7`), a Chromium test with simulated MIDI notes 84 and 88 showed both sets of ledger lines beneath the notes. Switching **Glow flash** off mid-chord cleared the notes, staff flash and ledgers together. The next chord showed its ledgers with Glow off. Offline **Refresh** and the visual demo also worked. All eight real-tablet checks remain open.
 
-### Interval Glow baseline before PR #18
+### Live kiosk after PR #18
 
-On 2027-01-02, Chromium at 1920 × 1200 with simulated MIDI 64 showed why the shared staff was hard to see. At 400 ms on the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/), the note was fully opaque while the foreground staff had opacity 0.177 and 1 px lines. The local Pages build of [PR #18](https://github.com/nathaniel-mahieu/music-with-no-names/pull/18) at `3f22912` measured opacity 1 and 2.30 px lines at the same point. The faint background stayed at opacity 0.1 and 1 px in both builds. These are pre-merge measurements. Sound Finder draws a separate staff, so testing that tab alone misses this difference.
+After [PR #18](https://github.com/nathaniel-mahieu/music-with-no-names/pull/18) [deployed to Pages](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53322093145) (`1d486a4`), Chromium on the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/) showed the **Interval Glow** staff at full brightness. At 1920 × 1200 with simulated MIDI 64, 400 ms into the flash, foreground opacity rose from 0.177 to 1 and all ten lines measured 2.30 px, up from 1 px. The note stayed at opacity 1 and the background at 0.1 with 1 px lines. At 1280 × 800 with MIDI 88, the staff and both ledger styles measured 2 px. Sound Finder draws its own staff. [STU-328, STU-338]
 
-The local Pages build at `0b09d67` matched those measurements. In Sound Finder, replaying a phrase after one find kept the progress marker but brought back three start prompts and an Interval hint in **Progress only**. The [browser checks](BACKLOG.md#now) cover both stopping the replay and letting it finish. [STU-333]
+In **Sound Finder → Progress only**, all four cards read **Hidden** after a find and a miss. They kept that label through both **Stop** and full playback. The first chip stayed filled at 1 and 2 tries. A miss on the first try also kept the hints hidden. **Reset** restored four start prompts and 0 tries. **Play** fit its button at 320 px with MIDI connected and unavailable. See the [browser checks](BACKLOG.md#now) for the steps. The eight tablet checks remain open. [STU-333, STU-338]
 
 ## Earlier checks (2027-01-01)
 
