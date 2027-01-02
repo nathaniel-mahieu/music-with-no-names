@@ -129,3 +129,30 @@
   .kiosk-actions > button > span { display: none; }
   .kiosk-actions details > div { position: fixed; inset: 115px 10px auto auto; max-height: 65dvh; }
 }
+
+/* Sound Finder draws its own vector clefs at engraved size (KioskStaffLayer),
+   so the page staff's font clefs step aside while it is on screen. */
+body:has(> [data-kiosk-staff-layer]) [data-pitch-staff] > span { visibility: hidden; }
+/* Keep the played note's marker clear of the full-size treble clef. */
+body:has(> [data-kiosk-staff-layer]) { --pitch-staff-note-x: calc(clamp(8px, 3.4vw, 68px) + 13 * var(--pitch-staff-step-size)); }
+body:has(> [data-kiosk-staff-layer]) [data-pitch-staff="foreground-flash"] > i { background: #eef1f6; }
+
+/* Less colour over Sound Finder: a thin edge band and a slimmer pitch wash,
+   so the hints and chips stay readable through each flash. */
+body:has([data-sound-finder="kiosk"]) [data-pitch-visual="edges"] > span {
+  background:
+    linear-gradient(90deg,
+      var(--pitch-glow-color) 0, var(--pitch-glow-color) 3px,
+      var(--edge-glow-middle) 1.6%, var(--edge-glow-tail) 4%, transparent 7%, transparent 93%,
+      var(--edge-glow-tail) 96%, var(--edge-glow-middle) 98.4%,
+      var(--pitch-glow-color) calc(100% - 3px), var(--pitch-glow-color) 100%),
+    linear-gradient(180deg,
+      var(--pitch-glow-color) 0, var(--pitch-glow-color) 3px,
+      var(--edge-glow-middle) 2.5%, var(--edge-glow-tail) 6%, transparent 10%, transparent 90%,
+      var(--edge-glow-tail) 94%, var(--edge-glow-middle) 97.5%,
+      var(--pitch-glow-color) calc(100% - 3px), var(--pitch-glow-color) 100%);
+}
+body:has([data-sound-finder="kiosk"]) [data-pitch-visual="glow"] > span > i {
+  height: calc(3.5 * var(--pitch-staff-step-size));
+  opacity: .5;
+}

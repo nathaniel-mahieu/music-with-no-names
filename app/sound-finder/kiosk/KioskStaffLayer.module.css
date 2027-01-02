@@ -1,0 +1,38 @@
+/* Same geometry as the page staff: body sets the step size and middle C. */
+.baseline,
+.flash {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The idle staff stays in the background; the flash sits over page content
+   with the played notes (z-index 9), so clefs are as bright as the notes. */
+.baseline { z-index: 0; opacity: .05; }
+.flash { z-index: 9; opacity: 0; }
+
+.clefs {
+  position: absolute;
+  top: calc(var(--pitch-staff-middle-c) - 14 * var(--pitch-staff-step-size));
+  left: clamp(8px, 3.4vw, 68px);
+  width: calc(10 * var(--pitch-staff-step-size));
+  height: calc(26 * var(--pitch-staff-step-size));
+  overflow: visible;
+  fill: #f1f3f6;
+}
+
+.chord {
+  position: absolute;
+  top: calc(var(--pitch-staff-middle-c) - 24 * var(--pitch-staff-step-size));
+  width: calc(12 * var(--pitch-staff-step-size));
+  height: calc(48 * var(--pitch-staff-step-size));
+  overflow: visible;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 3px #030710);
+}
+
+@media (forced-colors: active) {
+  .baseline, .flash { display: none; }
+}

@@ -17,6 +17,7 @@ import styles from "./PianoEarSearchHud.module.css";
 import focus from "./sound-finder/SoundFinder.module.css";
 import { SoundFinderKeys, SoundFinderOptions } from "./sound-finder/SoundFinderControls";
 import { SoundFinderStaff } from "./SoundFinderStaff";
+import { KioskStaffLayer, type FoundStaffSlot } from "./sound-finder/kiosk/KioskStaffLayer";
 import { usePitchVisuals } from "./PitchVisuals";
 import { orbitStudyDemoProbes } from "@/lib/piano-ear-search-demo";
 import {
@@ -55,6 +56,7 @@ import {
   type EarSearchTracker,
   type EarSearchVoice,
 } from "@/lib/piano-ear-search-model";
+import { chordHint, directionHint, intervalHint, octaveHint, scaleHint, type Hint } from "@/lib/sound-finder-hints";
 import { configureSafetyCompressor, loudnessControlGain } from "@/lib/audio-level";
 import { frequencyFromMidi } from "@/lib/piano-model";
 import { parseStoredScoreFlowSource, SCORE_FLOW_HISTORY_STORAGE_KEY, SCORE_FLOW_STORAGE_KEY } from "@/lib/score-flow-storage";
@@ -94,6 +96,7 @@ const FUTURE_ECHO_MS = 850;
 const DEMO_NOTICE = "Silent demo · simulated keys only";
 const DEMO_FEEDBACK_MS = 1650;
 const DEMO_FILE_NAME = "orbit-study.musicxml";
+const FOUND_NOTES_STORAGE_KEY = "music-with-no-names:sound-finder-found-notes:v1";
 /** Notices the kiosk and phone views still show on screen: something did not work. */
 const NOTICE_PROBLEM = /unavailable|could not|cannot|browser-safe/;
 
@@ -257,6 +260,11 @@ function textureCopy(feedback: EarSearchProbeFeedback | null) {
   return { title: "Change the chord members", body: "The gathered texture has the right key count but a different pitch-class shape." };
 }
 
+/** "Direction: step down" — one line the phone can show on its own. */
+function labelledHint(label: string, hint: Hint): Hint {
+  return { title: `${label}: ${hint.title.charAt(0).toLowerCase()}${hint.title.slice(1)}`, body: hint.body };
+}
+
 function placeGlyph(feedback: EarSearchProbeFeedback | null) {
   if (!feedback) return "○";
   if (feedback.status === "caught") return "✓";
@@ -371,7 +379,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   const twoHand = mode === "two-hand";
   const isDemo = view === "demo";
   const isStandalone = Boolean(standalone);
-  const { flashNotes, clearFlashes } = usePitchVisuals();
+  const { flashNotes, clearFlashes, settings: pitchSettings } = usePitchVisuals();
   const [demoEvents, setDemoEvents] = useState<EarSearchHudEvent[]>([]);
   const events = isDemo ? demoEvents : liveEvents;
   const demoButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -391,6 +399,11 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   // Untimed ear search needs its own forgiving window, not the live HUD's
   // tighter together/rolled analysis setting.
   const [clusterWindow, setClusterWindow] = useState<EarSearchChordWindow>(DEFAULT_EAR_SEARCH_CHORD_WINDOW);
+  // Kiosk only: draw each found landing's notes on the flashing staff.
+  const [showFoundNotes, setShowFoundNotes] = useState(false);
+  // Landings found anywhere in this score, for this staff layer and note reduction.
+  const [songFound, setSongFound] = useState<{ key: string; ids: ReadonlySet<string> }>({ key: "", ids: new Set() });
+  const songListRef = useRef<HTMLOListElement | null>(null);
   const [tempoPercent, setTempoPercent] = useState(72);
   const [referenceVolume, setReferenceVolume] = useState(88);
   const [phase, setPhase] = useState<SearchPhase>("ready");
@@ -543,6 +556,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     setRevealed(false);
     setTracker(null);
     setClusterClockMs(0);
+    setSongFound({ key: "", ids: new Set() });
     if (persist) {
       try {
         window.sessionStorage.removeItem(SCORE_FLOW_STORAGE_KEY);
@@ -561,6 +575,10 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     const task = window.setTimeout(() => {
       try { setClusterWindow(parseEarSearchChordWindow(window.sessionStorage.getItem(EAR_SEARCH_GATHER_STORAGE_KEY))); }
       catch { /* The forgiving default also works when browser storage is blocked. */ }
+      if (kiosk) {
+        try { setShowFoundNotes(window.sessionStorage.getItem(FOUND_NOTES_STORAGE_KEY) === "1"); }
+        catch { /* Off by default when storage is blocked. */ }
+      }
       if (importTokenRef.current !== restoreToken) return;
       try {
         const saved = parseStoredScoreFlowSource(window.sessionStorage.getItem(SCORE_FLOW_STORAGE_KEY));
@@ -572,7 +590,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       }
     }, 0);
     return () => window.clearTimeout(task);
-  }, [installScore, isDemo]);
+  }, [installScore, isDemo, kiosk]);
 
   const onFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -661,6 +679,30 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       keyMode: firstMeasure?.keyMode ?? imported.keyMode,
     }));
   }, [imported, loop, searchLandings]);
+
+  // Kiosk song map: every landing in the score for the chosen staff layer and
+  // note reduction, one row per bar. Attack IDs match the window's landings.
+  const foundKey = `${practiceHand}:${voice}`;
+  const songBars = useMemo(() => {
+    if (!kiosk || !score) return [];
+    const bars = new Map<number, { measureIndex: number; measureNumber: number; landings: EarSearchLanding[] }>();
+    const seen = new Set<string>();
+    for (const half of buildEarSearchChunks(score, { hand: "both", span: "half-bar" })) {
+      const bar = bars.get(half.sourceStartMeasureIndex) ?? { measureIndex: half.sourceStartMeasureIndex, measureNumber: Number(half.measureNumbers[0] ?? half.sourceStartMeasureIndex + 1), landings: [] };
+      bars.set(half.sourceStartMeasureIndex, bar);
+      for (const landing of earSearchLandingsForChunk(score, half, { hand: practiceHand, voice })) {
+        if (seen.has(landing.id)) continue;
+        seen.add(landing.id);
+        bar.landings.push(landing);
+      }
+    }
+    return [...bars.values()].sort((first, second) => first.measureIndex - second.measureIndex);
+  }, [kiosk, practiceHand, score, voice]);
+  const matchedCount = tracker?.matchedLandings ?? 0;
+  // Remember finds while rendering, as the window's tracker advances.
+  const songBase = songFound.key === foundKey ? songFound.ids : null;
+  const newlyFound = kiosk ? searchLandings.slice(0, matchedCount).filter((landing) => !songBase?.has(landing.id)) : [];
+  if (newlyFound.length) setSongFound({ key: foundKey, ids: new Set([...(songBase ?? []), ...newlyFound.map((landing) => landing.id)]) });
 
   // Readiness is independent of listening. The boundary is captured in the
   // initiating action, not here, so the first post-selection key cannot vanish.
@@ -995,6 +1037,17 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     else if (itemBottom > list.scrollTop + list.clientHeight) list.scrollTop = itemBottom - list.clientHeight;
   }, [chunk?.id, isStandalone, memoryProgressIndex, timelineLandings.length, view]);
 
+  useEffect(() => {
+    const list = songListRef.current;
+    const first = list?.querySelector<HTMLElement>("[data-window-first]");
+    if (!list || !first) return;
+    const last = list.querySelector<HTMLElement>("[data-window-last]") ?? first;
+    const top = first.offsetTop - list.offsetTop;
+    const bottom = last.offsetTop - list.offsetTop + last.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top - 8;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 8;
+  }, [chunk?.id, timeSpan, view]);
+
   // Keep the standalone keyboard mounted so octave, mute and visibility
   // survive the demo. The suspended session never scores its incoming notes.
   if (view === "away" || (view === "suspended" && !isStandalone)) return null;
@@ -1057,7 +1110,15 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       : feedback.intervalDirection === "opposite" || feedback.intervalDirection === "repeat-mismatch" || (feedback.intervalWidth !== "unavailable" && feedback.intervalWidth !== "matched") ? "interval"
         : feedback.pitchFamily === "same-family" ? "place" : "direction";
   const accepted = new Set(evaluation?.acceptedProbeIds ?? []);
-  const phaseTitle = isDemo && !gathering ? evaluation?.complete ? "Phrase found" : "Watch the compass"
+  // Kiosk and phone hints: plain next moves, one per card.
+  const holdHint: Hint | null = hintsPaused ? { title: "Hints paused", body: "Tap Resume hints to continue. Your finds are kept." }
+    : gathering ? { title: "Gathering your notes", body: "Hints update when the chord is complete." } : null;
+  const chordFirst: Hint = { title: "Fix the chord first", body: "Match the number of notes, then this hint returns." };
+  const octaveCue = holdHint ?? (chordCountMismatch ? chordFirst : octaveHint(feedback));
+  const directionCue = holdHint ?? (chordCountMismatch ? chordFirst : directionHint(feedback));
+  const intervalCue = holdHint ?? (chordCountMismatch ? chordFirst : intervalHint(feedback, matched));
+  const fourthCue = holdHint ?? (gathersTexture ? chordHint(feedback) : scaleHint(feedback));
+  const phaseTitle = isDemo && !gathering ? evaluation?.complete ? "Phrase found" : kiosk ? "Watch the hints" : "Watch the compass"
     : hintsPaused ? "Capture paused · hints are not updating"
     : gathering ? `Gathering chord · ${gatheringKeys} played key${gatheringKeys === 1 ? "" : "s"}`
     : visiblePhase === "playing" ? frameHasSound ? "Listen · the whole frame is sounding" : "Listen · hold the written silence"
@@ -1073,7 +1134,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     : visiblePhase === "complete" ? "Route complete"
       : canProbe ? "Next landing" : "Opening landing";
   const centralInstruction = isDemo
-    ? gathering ? "Watch the keys gather into one chord." : demoProbes[demoStep - 1]?.caption ?? "Follow the highlighted hint after each try."
+    ? gathering ? "Watch the keys gather into one chord." : (kiosk ? demoProbes[demoStep - 1]?.caption.replace("The compass asks for one more.", "The Chord hint asks for one more note.") : demoProbes[demoStep - 1]?.caption) ?? "Follow the highlighted hint after each try."
     : hintsPaused
     ? "Your keys can still glow, but pitch hints are paused. Resume capture to keep searching. Your found attacks are kept."
     : gathering ? `${gatherSummary} Repeating a key does not add another chord member.`
@@ -1114,6 +1175,17 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     ? <>Bar {candidate.measureNumbers[0] ?? candidate.sourceStartMeasureIndex + 1}{candidate.startHalf === 0 ? " · 1st" : " · 2nd"}</>
     : <>Start {formatEarSearchFrameStart(candidate)}</>}</option>)}</select><button type="button" disabled={safeChunkIndex >= chunks.length - 1} onClick={() => { prepareTargetChange(); setChunkIndex(Math.min(chunks.length - 1, safeChunkIndex + 1)); }} aria-label="Next frame start">→</button></div>;
 
+  const foundNotesToggle = <label className={styles.settingsToggle}>
+    <input type="checkbox" checked={showFoundNotes} onChange={(event) => {
+      const next = event.target.checked;
+      setShowFoundNotes(next);
+      try { window.sessionStorage.setItem(FOUND_NOTES_STORAGE_KEY, next ? "1" : "0"); }
+      catch { /* The choice still works in memory without storage. */ }
+    }} />
+    <span><strong>Show found notes on the staff</strong><small>{pitchSettings.mode === "staff" && pitchSettings.staffFlash
+      ? "Each time the staff flashes, it shows the real notes of the sounds you have found."
+      : "Turn on Staff flash in Visuals to see the staff."}</small></span>
+  </label>;
   const revealButton = <button ref={revealButtonRef} type="button" className={styles.revealButton} disabled={visiblePhase === "playing" || !searchLandings.length} aria-pressed={revealed} onClick={() => revealed ? closeReveal(false) : setRevealed(true)}>{revealed ? "Hide exact map" : kiosk ? "Reveal" : "Reveal exact map"}</button>;
 
   const demoControls = <>
@@ -1143,11 +1215,12 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       : !feedback ? { title: matched ? "Find the next sound" : "Find the first sound", body: "Listen, then try it on the keys. Take your time." }
       : feedback.status === "caught" ? { title: "✓ Match", body: "Now find the next sound." }
       : hintMode === "blind" ? { title: "Try again", body: "Tap a number to hear that sound again." }
-      : primaryCue === "texture" ? texture
-      : primaryCue === "place" ? { title: direction.title, body: gathersTexture ? place.body : "Same note name. Try another octave." }
-      : { title: direction.title, body: primaryCue === "interval" ? interval.body : place.body };
+      : primaryCue === "texture" ? labelledHint("Chord", chordHint(feedback))
+      : primaryCue === "place" ? labelledHint("Octave", octaveHint(feedback))
+      : primaryCue === "interval" ? labelledHint("Interval", intervalHint(feedback, matched))
+      : labelledHint("Direction", directionHint(feedback));
     const voiceName = voice === "upper" ? "Top notes" : voice === "bass" ? "Bottom notes" : "Full texture";
-    const feedbackArrow = !hintsPaused && feedback?.status === "searching" && hintMode === "compass" && !chordCountMismatch
+    const feedbackArrow = !hintsPaused && feedback?.status === "searching" && hintMode === "compass" && (primaryCue === "direction" || primaryCue === "place")
       ? feedback.pitchDirection === "higher" ? "↑ " : feedback.pitchDirection === "lower" ? "↓ " : "" : "";
 
     return <main className={cx(styles.palette, focus.frame)} hidden={view === "suspended"} data-demo={isDemo || undefined}>
@@ -1233,7 +1306,82 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     </main>;
   }
 
-  return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen} data-demo={isDemo || undefined}>
+  // Kiosk: the whole song as bar rows of chips, a box around the bars in the
+  // current window, and chips filled in as they are found.
+  const windowIds = new Set(targetLandings.map((landing) => landing.id));
+  const timelineById = new Map(timelineLandings.map((item) => [item.id, item]));
+  const songIds = songFound.key === foundKey ? songFound.ids : new Set<string>();
+  const caughtNow = (id: string) => { const targetIndex = timelineById.get(id)?.targetIndex; return targetIndex != null && targetIndex < matched; };
+  const songTotal = songBars.reduce((count, bar) => count + bar.landings.length, 0);
+  const songFoundCount = songBars.reduce((count, bar) => count + bar.landings.filter((landing) => songIds.has(landing.id) || caughtNow(landing.id)).length, 0);
+  const windowBar = (measureIndex: number) => Boolean(chunk && measureIndex >= chunk.sourceStartMeasureIndex && measureIndex <= chunk.sourceEndMeasureIndex);
+  const firstWindowBar = songBars.findIndex((bar) => windowBar(bar.measureIndex));
+  const lastWindowBar = songBars.findLastIndex((bar) => windowBar(bar.measureIndex));
+  const songChip = (landing: EarSearchLanding) => {
+    const item = timelineById.get(landing.id);
+    if (!windowIds.has(landing.id) || !item) {
+      return <li key={landing.id}><i className={styles.songChip} data-state={songIds.has(landing.id) ? "done" : "todo"} aria-hidden="true" /></li>;
+    }
+    const caught = caughtNow(landing.id);
+    const current = item.targetIndex !== null && item.targetIndex === matched && !evaluation?.complete && canProbe;
+    const futureEcho = canProbe && hintMode !== "blind" ? futureEchoes.find((echo) => echo.landingId === landing.id) : undefined;
+    const auditioning = auditioningAttackId === landing.id;
+    const glyph = auditioning ? "♪" : futureEcho ? futureEcho.targetNoteCount === 1 ? "↗" : `${futureEcho.matchedNoteCount}/${futureEcho.targetNoteCount}` : caught ? staffGlyph(landing.staff) : "▶";
+    return <li key={landing.id}>
+      <button type="button" className={styles.songChip} data-state={caught ? "found" : current ? "current" : "hidden"} data-staff={caught ? landing.staff : undefined}
+        data-echo={futureEcho ? "true" : undefined} data-auditioning={auditioning ? "true" : undefined} aria-current={current ? "step" : undefined}
+        disabled={visiblePhase === "playing"} onClick={() => void playAttackHint(landing, item.timelineIndex)}
+        aria-label={`Play sound ${item.timelineIndex + 1} as an ear hint. ${timelineStoneLabel(item.timelineIndex, item.targetIndex, matched, canProbe)}.${futureEcho ? ` ${futureEcho.matchedNoteCount} of ${futureEcho.targetNoteCount} of its notes were in your last try.` : ""}`}>{glyph}</button>
+    </li>;
+  };
+  const songRail = <aside className={styles.songRail} aria-label="Song progress">
+    <div className={styles.songHead}><span>Song</span><strong>{songFoundCount} of {songTotal} found</strong></div>
+    <ol ref={songListRef} className={styles.songBars}>{songBars.map((bar, index) => {
+      const inWindow = windowBar(bar.measureIndex);
+      const start = chunks.findIndex((candidate) => candidate.sourceStartMeasureIndex === bar.measureIndex && candidate.startHalf === 0);
+      return <li key={bar.measureIndex} data-window={inWindow || undefined} data-window-first={index === firstWindowBar || undefined} data-window-last={index === lastWindowBar || undefined}>
+        <span className={styles.barNumber}>{bar.measureNumber}</span>
+        <ol aria-label={`Bar ${bar.measureNumber}`}>{bar.landings.length ? bar.landings.map(songChip) : <li><i className={styles.songChip} data-state="rest" aria-hidden="true">—</i></li>}</ol>
+        {!inWindow && start >= 0 ? <button type="button" className={styles.barJump} aria-label={`Practice from bar ${bar.measureNumber}`} onClick={() => { prepareTargetChange(); setChunkIndex(start); }} /> : null}
+      </li>;
+    })}</ol>
+    {isDemo ? null : <div className={styles.songFoot}>
+      {!targetLandings.length ? <small role="status">No new notes in this window. Listen, or choose other bars.</small> : tooDense ? <small role="status">Too many notes to search here. Choose a shorter window.</small> : null}
+      {demoButton}
+    </div>}
+  </aside>;
+  const kioskStatus = hintsPaused ? "Capture paused"
+    : gathering ? `Gathering · ${gatheringKeys} note${gatheringKeys === 1 ? "" : "s"}`
+      : visiblePhase === "playing" ? `Listening · ${Math.round(playbackProgress * 100)}%`
+        : visiblePhase === "complete" ? listeningOnly ? tooDense ? "Too many notes · choose a shorter window" : "No new notes in this window" : "All found in this window"
+          : "";
+  const hintsHead = <div className={styles.hintsHead}>
+    {visiblePhase === "playing" ? <div className={styles.hintsProgress} role="progressbar" aria-label="Hidden reference playback" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(playbackProgress * 100)}><i style={{ width: `${playbackProgress * 100}%` }} /></div> : null}
+    <strong>{kioskStatus}</strong>
+    {isDemo ? null : <span className={styles.inputReceipt} data-input-active={activeNotes.length > 0 || gathering} aria-label={inputReceipt}>{inputReceipt}</span>}
+    {hintsPaused && !isDemo ? <button type="button" className={styles.resumeHintsButton} onClick={onResumeCapture}>Resume hints</button> : null}
+    <small role="status" aria-live="polite" className={hintsPaused || gathering || !NOTICE_PROBLEM.test(audioNotice) ? "sr-only" : undefined}>{hintsPaused ? "Capture paused." : gathering ? gatherSummary : audioNotice}</small>
+  </div>;
+  const blind = hintMode === "blind";
+  const hintCard = (className: string, label: string, glyph: string, cue: Hint, primary: boolean, tertiary = false) => <article className={className}
+    data-active={Boolean(feedback) && !blind} data-primary={primary} aria-current={primary ? "step" : undefined} data-caught={feedback?.status === "caught"} data-tertiary={tertiary || undefined}>
+    <b className={styles.cueGlyph} aria-hidden="true">{blind ? "·" : glyph}</b>
+    <span>{label}{primary ? <em className={styles.nextMove}>Next move</em> : null}</span>
+    <strong>{blind ? "Hidden" : cue.title}</strong>
+    <small>{blind ? "Hints are off in Progress only." : cue.body}</small>
+  </article>;
+  const kioskCompass = <div className={cx(styles.compass, styles.kioskCompass, blind && styles.isBlind)} role="group" aria-label="Hints">
+    {hintCard(styles.placeChannel, "Octave", chordCountMismatch ? "·" : placeGlyph(feedback), octaveCue, primaryCue === "place")}
+    {hintCard(styles.directionChannel, "Direction", chordCountMismatch ? "·" : directionGlyph(feedback), directionCue, primaryCue === "direction")}
+    <div className={styles.soundCore} aria-hidden="true"><i /><i /><i /><b>{visiblePhase === "playing" ? "Listen" : visiblePhase === "complete" && !listeningOnly ? "Found" : "Hints"}</b></div>
+    {hintCard(styles.intervalChannel, "Interval", chordCountMismatch ? "·" : intervalGlyph(feedback), intervalCue, primaryCue === "interval")}
+    {gathersTexture ? hintCard(styles.collectionChannel, "Chord", textureGlyph(feedback), fourthCue, primaryCue === "texture")
+      : hintCard(styles.collectionChannel, "Scale", collectionGlyph(feedback), fourthCue, false, true)}
+  </div>;
+  const foundSlots: FoundStaffSlot[] = searchLandings.map((landing, index) => ({ id: landing.id, notes: index < matched ? landing.notes : null }));
+
+  return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen} data-demo={isDemo || undefined} data-sound-finder={kiosk ? "kiosk" : undefined}>
+    {kiosk ? <KioskStaffLayer slots={foundSlots} showFound={showFoundNotes} /> : null}
     {isDemo ? <header className={styles.demoHeader}>
       <div className={styles.identity}><span>Sound Finder · Visual demo</span><h3 id="ear-search-title">{compact ? scoreTitle : imported.title}</h3></div>
       {demoControls}
@@ -1245,14 +1393,14 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       {frameStepper}
         {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}>Stop</button> : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}>{hasHeard ? "Hear whole frame again" : "Hear hidden phrase"}</button>}
         {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset probes"}</button> : null}
-        {kiosk ? <>{revealButton}<FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div><div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings></> : null}
+        {kiosk ? <>{revealButton}<FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div>{foundNotesToggle}<div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings></> : null}
       </div>
     </header>}
 
     {fileState === "loading" || fileState === "error" ? <p className={styles.scoreImportNotice} role={fileState === "error" ? "alert" : "status"}>{fileNotice}</p> : null}
 
     {!chunks.length ? <div className={styles.noChunks}><strong>No score-time frame exists here.</strong><p>Try another score. Sound Finder keeps authored time and does not invent material outside it.</p></div> : <>
-      <div className={cx(styles.statusStrip, hintsPaused && styles.isCapturePaused)} data-gathering={gathering || undefined}>
+      {kiosk ? null : <div className={cx(styles.statusStrip, hintsPaused && styles.isCapturePaused)} data-gathering={gathering || undefined}>
         <span className={cx(styles.phaseLamp, styles[`phase_${hintsPaused ? "paused" : visiblePhase}`])} aria-hidden="true" />
         <div><div className={styles.statusHeading}><strong>{phaseTitle}</strong><span className={styles.inputReceipt} data-input-active={activeNotes.length > 0 || gathering} aria-label={inputReceipt}>{inputReceipt}</span></div><small role="status" aria-live="polite" className={kiosk && (hintsPaused || gathering || !NOTICE_PROBLEM.test(audioNotice)) ? "sr-only" : undefined}>{hintsPaused ? "Keyboard colors are live; no new probes are counted until capture resumes." : gathering ? gatherSummary : audioNotice}</small></div>
         {!isDemo ? <div className={styles.statusActions}>
@@ -1260,10 +1408,10 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
           {!kiosk && <a className={styles.focusLink} href="./sound-finder/">Staff view</a>}
           {demoButton}
         </div> : null}
-      </div>
+      </div>}
 
-      <div className={styles.stage}>
-        <aside className={cx(styles.memoryRail, styles.memoryRailDense, twoHand && styles.twoHandMemory)} aria-label={twoHand ? "Two-staff hidden phrase memory" : "Hidden phrase memory"} data-density="dense">
+      <div className={cx(styles.stage, kiosk && styles.kioskStage)}>
+        {kiosk ? songRail : <aside className={cx(styles.memoryRail, styles.memoryRailDense, twoHand && styles.twoHandMemory)} aria-label={twoHand ? "Two-staff hidden phrase memory" : "Hidden phrase memory"} data-density="dense">
           <div><span>{twoHand ? "Two-staff route" : "Shared score clock"}</span><strong>{listeningOnly ? tooDense ? `${targetLandings.length} attacks · listening only` : "No new attack · listening only" : `${matched} / ${total} attacks found`}</strong>{kiosk ? null : <small><>{twoHand ? "↑ upper · ↓ lower · ↕ both together · — rest. Pitch stays hidden." : `${timelineTotal} written attack${timelineTotal === 1 ? "" : "s"}${staffRestCount ? ` · ${staffRestCount} rest${staffRestCount === 1 ? "" : "s"} in this layer` : ""} · ${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"}. Staff appears only after a find.`} Select ▶ for an attack ear hint. Gold ↗ or n/m is a future echo, never credit.</></small>}{!targetLandings.length ? <small role="status">This frame has no new attack in the {practiceHand === "right" ? "upper" : practiceHand === "left" ? "lower" : "selected"} staff. Hear its holds and rests on the unchanged score clock.</small> : tooDense ? <small role="status">This frame exceeds the {EAR_SEARCH_MAX_LANDINGS}-attack search limit. Hear it intact, then choose a shorter time frame for probing.</small> : null}{twoHand ? <div className={styles.handTotals}>
             <span data-staff="upper" role="progressbar" aria-label="Upper staff landings caught" aria-valuemin={0} aria-valuemax={handProgress.upper.total} aria-valuenow={handProgress.upper.caught}><b>U</b><em>upper</em><strong>{handProgress.upper.caught}/{handProgress.upper.total}</strong></span>
             <span data-staff="lower" role="progressbar" aria-label="Lower staff landings caught" aria-valuemin={0} aria-valuemax={handProgress.lower.total} aria-valuenow={handProgress.lower.caught}><b>L</b><em>lower</em><strong>{handProgress.lower.caught}/{handProgress.lower.total}</strong></span>
@@ -1285,32 +1433,33 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
             return <li key={item.id} data-staff={visibleStaff} data-future-echo={futureEcho ? "true" : undefined} data-auditioning={auditioning ? "true" : undefined} style={futureStyle} aria-label={item.isStaffRest ? label : undefined} className={cx(item.isStaffRest && styles.isRest, item.landing && styles.hasAttackButton, caught && styles.isCaught, current && styles.isCurrent)}>{item.landing ? <button type="button" className={styles.memoryChipButton} disabled={visiblePhase === "playing"} onClick={() => void playAttackHint(item.landing!, item.timelineIndex)} aria-label={`Play hidden attack ${item.timelineIndex + 1} as an ear hint.${futureEcho ? ` ${futureEcho.matchedNoteCount} of ${futureEcho.targetNoteCount} notes in this later attack were present in your last probe.` : ""}${showStaff ? ` ${staffLabel(item.landing.staff)}.` : ""}`}><i aria-hidden="true">{auditioning ? "♪" : futureEcho ? futureEcho.targetNoteCount === 1 ? "↗" : futureFraction : showStaff ? staffGlyph(item.landing.staff) : "▶"}</i><span className="sr-only">{futureEcho ? `${item.timelineIndex + 1} · future ${futureFraction} present` : showStaff ? `${item.timelineIndex + 1} · ${staffLabel(item.landing.staff)}` : `${item.timelineIndex + 1} · hear attack`}</span></button> : <><i aria-hidden="true">—</i><span className="sr-only">{`${item.timelineIndex + 1} · staff rest`}</span></>}</li>;
           }) : <li data-staff="rest" aria-label="Full frame rest; no written attack" className={styles.isRest}><i aria-hidden="true">—</i><span className="sr-only">full frame · rest</span></li>}</ol>
           <div className={styles.memoryFooter}><strong>{timeSpanLabel(timeSpan)}{kiosk ? "" : " score-time frame"}{twoHand && handProgress.shared.total ? ` · ${handProgress.shared.total} together` : ""}</strong>{kiosk ? null : <><span>{restSpanCount ? `${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"} · ${(restDurationMs / 1_000).toFixed(1)} s at this tempo` : "Sound continues across the full frame"}</span><small><>{twoHand ? "Staff lanes come from the uploaded score. MIDI reports keys, not which hand pressed them. " : ""}No early, late, or tempo judgment. Leading, interior, and trailing rests plus written holds use the whole selected frame.</></small></>}</div>
-        </aside>
+        </aside>}
 
         <main className={cx(styles.compassField, twoHand && styles.twoHandCompassField)}>
+          {kiosk ? hintsHead : <>
           {isDemo ? <div className={styles.playbackLine} role="progressbar" aria-label="Demo matches" aria-valuenow={matched} aria-valuemin={0} aria-valuemax={total}><i style={{ width: `${matched / total * 100}%` }} /><span>{matched} of {total} found</span></div>
-          : <div className={styles.playbackLine} role="progressbar" aria-label="Hidden reference playback" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(playbackProgress * 100)}><i style={{ width: `${playbackProgress * 100}%` }} /><span>{hintsPaused ? "Capture paused · hints are held" : visiblePhase === "playing" ? `${Math.round(playbackProgress * 100)}% of ${timeSpanLabel(timeSpan)} · ${playbackCue ? playbackCue.kind === "carry" ? "held sound" : "new attack sounding" : "rest / silence"}` : visiblePhase === "complete" ? listeningOnly ? "whole score-time frame heard" : "all selected-staff attacks found" : hasHeard ? "whole frame heard · probing is ready" : canProbe ? "probes ready · reference optional" : "reference optional"}</span></div>}
+          : <div className={styles.playbackLine} role="progressbar" aria-label="Hidden reference playback" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(playbackProgress * 100)}><i style={{ width: `${playbackProgress * 100}%` }} /><span>{hintsPaused ? "Capture paused · hints are held" : visiblePhase === "playing" ? `${Math.round(playbackProgress * 100)}% of ${timeSpanLabel(timeSpan)} · ${playbackCue ? playbackCue.kind === "carry" ? "held sound" : "new attack sounding" : "rest / silence"}` : visiblePhase === "complete" ? listeningOnly ? "whole score-time frame heard" : "all selected-staff attacks found" : hasHeard ? "whole frame heard · probing is ready" : canProbe ? "probes ready · reference optional" : "reference optional"}</span></div>}</>}
           {twoHand ? <div className={styles.handCue} data-staff={currentStaff ?? "complete"} role="group" aria-label={`${handCueVerb}: ${staffLabel(currentStaff)}. Pitch remains hidden.`}>
             <div className={styles.handLane} data-lane="upper" data-active={currentStaff === "upper" || currentStaff === "both"}><span>Upper staff</span><strong>written score lane</strong><small>{handProgress.upper.caught} of {handProgress.upper.total} caught</small></div>
             <div className={styles.handCueCore}><i aria-hidden="true">{staffGlyph(currentStaff)}</i><span>{handCueVerb}</span><strong>{staffLabel(currentStaff)}</strong><small>{currentStaff === "both" ? "One landing · gather both staff anchors" : currentStaff === "silence" ? "Hold the gap; the next pitch stays hidden" : currentStaff == null ? "Replay before revealing" : "Pitch remains hidden"}</small></div>
             <div className={styles.handLane} data-lane="lower" data-active={currentStaff === "lower" || currentStaff === "both"}><span>Lower staff</span><strong>written score lane</strong><small>{handProgress.lower.caught} of {handProgress.lower.total} caught</small></div>
           </div> : null}
-          <div className={cx(styles.compass, hintMode === "blind" && styles.isBlind)}>
+          {kiosk ? kioskCompass : <div className={cx(styles.compass, hintMode === "blind" && styles.isBlind)}>
             <article className={styles.placeChannel} data-active={Boolean(feedback) && hintMode !== "blind" && !chordCountMismatch} data-primary={primaryCue === "place"} aria-current={primaryCue === "place" ? "step" : undefined} data-caught={feedback?.status === "caught"}><b className={styles.cueGlyph} aria-hidden="true">{hintMode === "blind" || chordCountMismatch ? "·" : placeGlyph(feedback)}</b><span>Place / octave{primaryCue === "place" ? <em className={styles.nextMove}>Next move</em> : null}</span><strong>{hintMode === "blind" ? "Held back" : chordCountMismatch ? "Chord shape first" : place.title}</strong><small>{hintMode === "blind" ? "Progress only mode withholds register proximity." : chordCountMismatch ? "Match the number of gathered keys before using chord-center or octave guidance." : place.body}</small></article>
             <article className={styles.directionChannel} data-active={Boolean(feedback) && hintMode !== "blind" && !chordCountMismatch} data-primary={primaryCue === "direction"} aria-current={primaryCue === "direction" ? "step" : undefined} data-caught={feedback?.status === "caught"}><b className={styles.cueGlyph} aria-hidden="true">{hintMode === "blind" || chordCountMismatch ? "·" : directionGlyph(feedback)}</b><span>Pitch direction{primaryCue === "direction" ? <em className={styles.nextMove}>Next move</em> : null}</span><strong>{hintMode === "blind" ? "Held back" : chordCountMismatch ? "Chord shape first" : direction.title}</strong><small>{hintMode === "blind" ? "No higher/lower cue in this mode." : chordCountMismatch ? "A partial chord's center can point the hand the wrong way, so this cue waits." : direction.body}</small></article>
             <div className={styles.soundCore} aria-hidden="true"><i /><i /><i /><b>{hintsPaused ? "paused" : gathering ? "gather" : visiblePhase === "playing" ? "listen" : visiblePhase === "complete" ? "found" : visiblePhase === "searching" ? "probe" : "ready"}</b></div>
             <article className={styles.intervalChannel} data-active={Boolean(feedback) && hintMode !== "blind"} data-primary={primaryCue === "interval" || primaryCue === "texture"} aria-current={primaryCue === "interval" || primaryCue === "texture" ? "step" : undefined} data-caught={feedback?.status === "caught"}><b className={styles.cueGlyph} aria-hidden="true">{hintMode === "blind" ? "·" : chordCountMismatch ? textureGlyph(feedback) : intervalGlyph(feedback)}</b><span>{hintMode === "blind" ? "Relationship feedback" : chordCountMismatch ? "Chord key count first" : "Relationship from last caught landing"}{primaryCue === "interval" || primaryCue === "texture" ? <em className={styles.nextMove}>Next move</em> : null}</span><strong>{hintMode === "blind" ? "Held back" : chordCountMismatch ? texture.title : interval.title}</strong><small>{hintMode === "blind" ? "No contour or width cue in this mode." : chordCountMismatch ? texture.body : kiosk ? `${interval.body}${gathersTexture && texture.title !== interval.title ? ` · ${texture.title}` : ""}` : `${interval.body}${gathersTexture ? ` Texture: ${texture.title}. ${texture.body}` : ""}`}</small></article>
             <article className={styles.collectionChannel} data-active={Boolean(feedback) && hintMode !== "blind" && !chordCountMismatch} data-tertiary="true" data-caught={feedback?.status === "caught"}><b className={styles.cueGlyph} aria-hidden="true">{hintMode === "blind" || chordCountMismatch ? "·" : collectionGlyph(feedback)}</b><span>Collection context</span><strong>{hintMode === "blind" ? "Held back" : chordCountMismatch ? "Wait for chord shape" : collectionCue.title}</strong><small>{hintMode === "blind" ? "No local collection cue in this mode." : chordCountMismatch ? "Collection membership is secondary until the gathered key count matches." : collectionCue.body}</small></article>
-          </div>
+          </div>}
           {kiosk && !isDemo ? null : <div className={styles.centralInstruction}><strong>{phaseTitle}</strong><p>{centralInstruction}</p></div>}
         </main>
 
-        <aside className={styles.probeDock}>
+        {kiosk ? null : <aside className={styles.probeDock}>
           <div><span>Recent probes</span><strong>{hintsPaused ? "Capture paused · no new probes counted" : gathering ? `${gatheringKeys} played key${gatheringKeys === 1 ? "" : "s"} gathering · not yet judged` : listeningOnly ? "Listen to this frame; no probe target is active" : clusters.length ? `${evaluation?.probeCount ?? clusters.length} explored · latest ${clusters.length} shown` : twoHand ? "Waiting for keyboard probes" : "Waiting for your hands"}</strong>{kiosk ? null : <small>{listeningOnly ? "A rest-only or over-dense frame remains audible and navigable instead of disappearing." : "The latest 64 probes stay visible; caught progress persists independently and seconds between probes do not matter."}</small>}</div>
           <ol>{clusters.slice(-8).map((cluster, index) => <li key={`${cluster.id}-${index}`} className={accepted.has(cluster.id) ? styles.isAccepted : undefined}><i aria-hidden="true">{accepted.has(cluster.id) ? "✓" : "·"}</i><div><strong>{accepted.has(cluster.id) ? "caught" : "exploring"}</strong><small>{cluster.notes.length > 1 ? `${cluster.notes.length} played keys together` : "one played key"}</small></div></li>)}</ol>
           {kiosk ? null : isDemo ? <div className={styles.probeRules}><p>Choose which notes, colors, and staff lines flash in the <b>Visuals</b> menu.</p></div>
             : <div className={styles.probeRules}><p><b>Sound:</b> your piano or DAW</p><p><b>Data:</b> attacks only</p><p><b>Clock:</b> deliberately ignored</p><p><b>{twoHand ? "Staff:" : "Meaning:"}</b> {twoHand ? "from MusicXML, never inferred from MIDI pitch" : "separate cues, never a musicality score"}</p></div>}
-        </aside>
+        </aside>}
       </div>
 
       {!isDemo && !kiosk && <footer className={styles.footerDeck}>
