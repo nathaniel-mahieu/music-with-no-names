@@ -9,9 +9,22 @@
 }
 
 /* The idle staff stays in the background; the flash sits over page content
-   with the played notes (z-index 9), so clefs are as bright as the notes. */
-.baseline { z-index: 0; opacity: .05; }
+   with the played notes (z-index 9), so lines and clefs are as bright as the
+   notes. The page staff's own lines step aside (kiosk.css). */
+.baseline { z-index: 0; opacity: .1; }
 .flash { z-index: 9; opacity: 0; }
+.baseline, .flash { color: #f1f3f6; }
+
+/* Centred on its staff step, about as thick as the clefs' thin strokes. */
+.line {
+  position: absolute;
+  top: calc(var(--pitch-staff-middle-c) + var(--pitch-staff-position) * var(--pitch-staff-step-size));
+  right: 0;
+  left: 0;
+  height: max(1.5px, calc(.1 * var(--pitch-staff-step-size)));
+  background: currentColor;
+  transform: translateY(-50%);
+}
 
 .clefs {
   position: absolute;
@@ -20,7 +33,7 @@
   width: calc(10 * var(--pitch-staff-step-size));
   height: calc(26 * var(--pitch-staff-step-size));
   overflow: visible;
-  fill: #f1f3f6;
+  fill: currentColor;
 }
 
 .chord {

@@ -130,12 +130,11 @@
   .kiosk-actions details > div { position: fixed; inset: 115px 10px auto auto; max-height: 65dvh; }
 }
 
-/* Sound Finder draws its own vector clefs at engraved size (KioskStaffLayer),
-   so the page staff's font clefs step aside while it is on screen. */
-body:has(> [data-kiosk-staff-layer]) [data-pitch-staff] > span { visibility: hidden; }
+/* Sound Finder draws its own staff lines and vector clefs (KioskStaffLayer),
+   so the page staff's lines and font clefs step aside while it is on screen. */
+body:has(> [data-kiosk-staff-layer]) [data-pitch-staff] > :is(i, span) { visibility: hidden; }
 /* Keep the played note's marker clear of the full-size treble clef. */
 body:has(> [data-kiosk-staff-layer]) { --pitch-staff-note-x: calc(clamp(8px, 3.4vw, 68px) + 13 * var(--pitch-staff-step-size)); }
-body:has(> [data-kiosk-staff-layer]) [data-pitch-staff="foreground-flash"] > i { background: #eef1f6; }
 
 /* Less colour over Sound Finder: a thin edge band and a slimmer pitch wash,
    so the hints and chips stay readable through each flash. */

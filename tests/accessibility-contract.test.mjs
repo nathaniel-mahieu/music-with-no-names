@@ -220,7 +220,7 @@ test("Sound Finder partial replay preserves finds and explicit completed replay 
   const selection = finder.slice(finder.indexOf("const prepareTargetChange ="), finder.indexOf("const playReference ="));
   assert.match(selection, /setTracker\(null\)/,
     "a changed target must still discard the previous phrase's checkpoint");
-  assert.match(playback, /Your finds are kept\. Continue probing, or choose Reset probes/);
+  assert.match(playback, /Your finds are kept\. Continue probing, or choose \$\{kiosk \? "Reset" : "Reset probes"\}/);
 });
 
 test("Sound Finder keeps score replacement available after loading without discarding a failed import", async () => {
