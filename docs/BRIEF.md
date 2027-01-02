@@ -68,6 +68,8 @@ After the [Pages deployment](https://github.com/nathaniel-mahieu/music-with-no-n
 
 On 2027-01-02, Chromium at 1920 × 1200 with simulated MIDI 64 showed why the shared staff was hard to see. At 400 ms on the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/), the note was fully opaque while the foreground staff had opacity 0.177 and 1 px lines. The local Pages build of [PR #18](https://github.com/nathaniel-mahieu/music-with-no-names/pull/18) at `3f22912` measured opacity 1 and 2.30 px lines at the same point. The faint background stayed at opacity 0.1 and 1 px in both builds. These are pre-merge measurements. Sound Finder draws a separate staff, so testing that tab alone misses this difference.
 
+The local Pages build at `0b09d67` matched those measurements. In Sound Finder, replaying a phrase after one find kept the progress marker but brought back three start prompts and an Interval hint in **Progress only**. The [browser checks](BACKLOG.md#now) cover both stopping the replay and letting it finish. [STU-333]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.

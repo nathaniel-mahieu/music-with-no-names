@@ -14,7 +14,8 @@ _The Chief of Staff ranked these items on 2027-01-01 after the board answered ST
    **Companion browser checks for Eng (STU-321, STU-328).** Use Chromium with simulated MIDI on the Pages build and repeat the staff measurement after deployment. Keep these results separate from the eight tablet checks.
 
    - In **Interval Glow** at 1920 × 1200 with normal motion, send MIDI 64. Pause the foreground staff animation at 400 ms. Check computed opacity 1 on `[data-pitch-staff="foreground-flash"]` and height about 2.30 px on its first `i`. At 1280 × 800, send MIDI 88 and check both the centre and quarter-note ledgers for a minimum weight of 2 CSS px.
-   - In **Sound Finder** on the demo piece, select **Top notes** and send MIDI 90. The down arrow should stay inside its icon, clear of the hint. Select **Progress only** and reset. All four cards should say “Play a note to start” until the first attempt.
+   - In **Sound Finder** on the demo piece, select **Top notes** and send MIDI 90. The down arrow should stay inside its icon, clear of the hint.
+   - Keep **Top notes**, select **Progress only** and press **Reset**. All four cards should say “Play a note to start”. Send MIDI 72 to find the first note. Check that all four cards say “Hidden” and the first chip stays filled through **Play → Stop** and a full replay. Reset and repeat with MIDI 90. A miss should also keep all four cards hidden through replay. **Reset** should restore the start prompts. [STU-333]
    - Check that **Play** and **Reveal** have separate tap targets at 481 px with MIDI connected and 561 px with MIDI unavailable. In desktop Piano Lab at 1366 × 768, open **Sound Finder → Try original Orbit Study** and check that **Reveal exact map** shares the row with the playback controls.
 
 2. ~~**Make `pnpm lint` pass.**~~ — Eng — **Done 2027-01-01** in PR #4 (`573140f`). Item 4 now depends only on CI setup.
