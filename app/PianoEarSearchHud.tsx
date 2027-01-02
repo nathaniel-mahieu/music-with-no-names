@@ -56,6 +56,7 @@ import {
   type EarSearchTracker,
   type EarSearchVoice,
 } from "@/lib/piano-ear-search-model";
+import { recordSongFinds, songFindsKey, type SongFinds } from "@/lib/sound-finder-song";
 import { chordHint, directionHint, intervalHint, octaveHint, scaleHint, type Hint } from "@/lib/sound-finder-hints";
 import { configureSafetyCompressor, loudnessControlGain } from "@/lib/audio-level";
 import { frequencyFromMidi } from "@/lib/piano-model";
@@ -402,7 +403,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   // Kiosk only: draw each found landing's notes on the flashing staff.
   const [showFoundNotes, setShowFoundNotes] = useState(false);
   // Landings found anywhere in this score, for this staff layer and note reduction.
-  const [songFound, setSongFound] = useState<{ key: string; ids: ReadonlySet<string> }>({ key: "", ids: new Set() });
+  // One set per staff layer and target-notes choice, so switching back keeps earlier credit.
+  const [songFound, setSongFound] = useState<SongFinds>({});
   const songListRef = useRef<HTMLOListElement | null>(null);
   const [tempoPercent, setTempoPercent] = useState(72);
   const [referenceVolume, setReferenceVolume] = useState(88);
@@ -556,7 +558,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     setRevealed(false);
     setTracker(null);
     setClusterClockMs(0);
-    setSongFound({ key: "", ids: new Set() });
+    setSongFound({});
     if (persist) {
       try {
         window.sessionStorage.removeItem(SCORE_FLOW_STORAGE_KEY);
@@ -682,13 +684,13 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
 
   // Kiosk song map: every landing in the score for the chosen staff layer and
   // note reduction, one row per bar. Attack IDs match the window's landings.
-  const foundKey = `${practiceHand}:${voice}`;
+  const foundKey = songFindsKey(practiceHand, voice);
   const songBars = useMemo(() => {
     if (!kiosk || !score) return [];
-    const bars = new Map<number, { measureIndex: number; measureNumber: number; landings: EarSearchLanding[] }>();
+    const bars = new Map<number, { measureIndex: number; measureNumber: string; landings: EarSearchLanding[] }>();
     const seen = new Set<string>();
     for (const half of buildEarSearchChunks(score, { hand: "both", span: "half-bar" })) {
-      const bar = bars.get(half.sourceStartMeasureIndex) ?? { measureIndex: half.sourceStartMeasureIndex, measureNumber: Number(half.measureNumbers[0] ?? half.sourceStartMeasureIndex + 1), landings: [] };
+      const bar = bars.get(half.sourceStartMeasureIndex) ?? { measureIndex: half.sourceStartMeasureIndex, measureNumber: String(half.measureNumbers[0] ?? half.sourceStartMeasureIndex + 1), landings: [] };
       bars.set(half.sourceStartMeasureIndex, bar);
       for (const landing of earSearchLandingsForChunk(score, half, { hand: practiceHand, voice })) {
         if (seen.has(landing.id)) continue;
@@ -700,9 +702,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   }, [kiosk, practiceHand, score, voice]);
   const matchedCount = tracker?.matchedLandings ?? 0;
   // Remember finds while rendering, as the window's tracker advances.
-  const songBase = songFound.key === foundKey ? songFound.ids : null;
-  const newlyFound = kiosk ? searchLandings.slice(0, matchedCount).filter((landing) => !songBase?.has(landing.id)) : [];
-  if (newlyFound.length) setSongFound({ key: foundKey, ids: new Set([...(songBase ?? []), ...newlyFound.map((landing) => landing.id)]) });
+  const nextSongFound = kiosk ? recordSongFinds(songFound, foundKey, searchLandings.slice(0, matchedCount).map((landing) => landing.id)) : songFound;
+  if (nextSongFound !== songFound) setSongFound(nextSongFound);
 
   // Readiness is independent of listening. The boundary is captured in the
   // initiating action, not here, so the first post-selection key cannot vanish.
@@ -1310,7 +1311,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   // current window, and chips filled in as they are found.
   const windowIds = new Set(targetLandings.map((landing) => landing.id));
   const timelineById = new Map(timelineLandings.map((item) => [item.id, item]));
-  const songIds = songFound.key === foundKey ? songFound.ids : new Set<string>();
+  const songIds = songFound[foundKey] ?? new Set<string>();
   const caughtNow = (id: string) => { const targetIndex = timelineById.get(id)?.targetIndex; return targetIndex != null && targetIndex < matched; };
   const songTotal = songBars.reduce((count, bar) => count + bar.landings.length, 0);
   const songFoundCount = songBars.reduce((count, bar) => count + bar.landings.filter((landing) => songIds.has(landing.id) || caughtNow(landing.id)).length, 0);
@@ -1323,15 +1324,17 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       return <li key={landing.id}><i className={styles.songChip} data-state={songIds.has(landing.id) ? "done" : "todo"} aria-hidden="true" /></li>;
     }
     const caught = caughtNow(landing.id);
+    // Found on an earlier pass: keep its credit visible while this pass restarts.
+    const earlier = !caught && songIds.has(landing.id);
     const current = item.targetIndex !== null && item.targetIndex === matched && !evaluation?.complete && canProbe;
     const futureEcho = canProbe && hintMode !== "blind" ? futureEchoes.find((echo) => echo.landingId === landing.id) : undefined;
     const auditioning = auditioningAttackId === landing.id;
-    const glyph = auditioning ? "♪" : futureEcho ? futureEcho.targetNoteCount === 1 ? "↗" : `${futureEcho.matchedNoteCount}/${futureEcho.targetNoteCount}` : caught ? staffGlyph(landing.staff) : "▶";
+    const glyph = auditioning ? "♪" : futureEcho ? futureEcho.targetNoteCount === 1 ? "↗" : `${futureEcho.matchedNoteCount}/${futureEcho.targetNoteCount}` : caught || earlier ? staffGlyph(landing.staff) : "▶";
     return <li key={landing.id}>
-      <button type="button" className={styles.songChip} data-state={caught ? "found" : current ? "current" : "hidden"} data-staff={caught ? landing.staff : undefined}
+      <button type="button" className={styles.songChip} data-state={caught ? "found" : earlier ? "earlier" : current ? "current" : "hidden"} data-current={current && earlier ? "true" : undefined} data-staff={caught || earlier ? landing.staff : undefined}
         data-echo={futureEcho ? "true" : undefined} data-auditioning={auditioning ? "true" : undefined} aria-current={current ? "step" : undefined}
         disabled={visiblePhase === "playing"} onClick={() => void playAttackHint(landing, item.timelineIndex)}
-        aria-label={`Play sound ${item.timelineIndex + 1} as an ear hint. ${timelineStoneLabel(item.timelineIndex, item.targetIndex, matched, canProbe)}.${futureEcho ? ` ${futureEcho.matchedNoteCount} of ${futureEcho.targetNoteCount} of its notes were in your last try.` : ""}`}>{glyph}</button>
+        aria-label={`Play sound ${item.timelineIndex + 1} as an ear hint. ${timelineStoneLabel(item.timelineIndex, item.targetIndex, matched, canProbe)}.${earlier ? " Found earlier." : ""}${futureEcho ? ` ${futureEcho.matchedNoteCount} of ${futureEcho.targetNoteCount} of its notes were in your last try.` : ""}`}>{glyph}</button>
     </li>;
   };
   const songRail = <aside className={styles.songRail} aria-label="Song progress">
@@ -1342,7 +1345,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       return <li key={bar.measureIndex} data-window={inWindow || undefined} data-window-first={index === firstWindowBar || undefined} data-window-last={index === lastWindowBar || undefined}>
         <span className={styles.barNumber}>{bar.measureNumber}</span>
         <ol aria-label={`Bar ${bar.measureNumber}`}>{bar.landings.length ? bar.landings.map(songChip) : <li><i className={styles.songChip} data-state="rest" aria-hidden="true">—</i></li>}</ol>
-        {!inWindow && start >= 0 ? <button type="button" className={styles.barJump} aria-label={`Practice from bar ${bar.measureNumber}`} onClick={() => { prepareTargetChange(); setChunkIndex(start); }} /> : null}
+        {!inWindow && start >= 0 && !isDemo ? <button type="button" className={styles.barJump} aria-label={`Practice from bar ${bar.measureNumber}`} onClick={() => { prepareTargetChange(); setChunkIndex(start); }} /> : null}
       </li>;
     })}</ol>
     {isDemo ? null : <div className={styles.songFoot}>

@@ -1676,6 +1676,12 @@
 .songRail .songChip[data-state="found"][data-staff="upper"] { color: #071018; border-color: var(--ear-upper); background: var(--ear-upper); }
 .songRail .songChip[data-state="found"][data-staff="lower"] { color: #1a0d08; border-color: var(--ear-lower); background: var(--ear-lower); }
 .songRail .songChip[data-state="found"][data-staff="both"] { color: #0f0a19; border-color: var(--ear-violet); background: var(--ear-violet); }
+/* Found on an earlier pass: the same colour, quieter, until this pass reaches it again. */
+.songRail .songChip[data-state="earlier"] { color: #06130f; border-color: var(--ear-teal); background: color-mix(in srgb, var(--ear-teal) 55%, transparent); }
+.songRail .songChip[data-state="earlier"][data-staff="upper"] { border-color: var(--ear-upper); background: color-mix(in srgb, var(--ear-upper) 55%, transparent); }
+.songRail .songChip[data-state="earlier"][data-staff="lower"] { border-color: var(--ear-lower); background: color-mix(in srgb, var(--ear-lower) 55%, transparent); }
+.songRail .songChip[data-state="earlier"][data-staff="both"] { border-color: var(--ear-violet); background: color-mix(in srgb, var(--ear-violet) 55%, transparent); }
+.songRail .songChip[data-current="true"] { box-shadow: 0 0 0 4px rgba(122, 184, 255, .35), 0 0 14px rgba(122, 184, 255, .4); }
 .songRail .songChip[data-echo="true"] { color: var(--ear-gold); border-color: var(--ear-gold); box-shadow: 0 0 14px rgba(255, 209, 122, .4); font-size: .62rem; }
 .songRail .songChip[data-auditioning="true"] { color: #06130f; border-color: var(--ear-teal); background: var(--ear-teal); }
 .songFoot { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ear-line); }

@@ -48,3 +48,17 @@ test("whole-song chips share landing IDs with every window", () => {
   }
   assert.equal(song.size, 15);
 });
+
+test("song finds survive a window round trip and a target-notes round trip", async () => {
+  const { recordSongFinds, songFindsKey } = await import("../lib/sound-finder-song.ts");
+  const full = songFindsKey("both", "full");
+  const top = songFindsKey("both", "upper");
+  let finds = recordSongFinds({}, full, ["a"]);
+  // A fresh pass in the same window reports nothing new; earlier credit stays.
+  assert.equal(recordSongFinds(finds, full, []), finds);
+  assert.deepEqual([...finds[full]], ["a"]);
+  finds = recordSongFinds(finds, top, ["a", "b"]);
+  assert.deepEqual([...finds[full]], ["a"]);
+  assert.deepEqual([...finds[top]].sort(), ["a", "b"]);
+  assert.equal(recordSongFinds(finds, full, ["a"]), finds);
+});
