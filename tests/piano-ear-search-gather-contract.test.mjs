@@ -16,8 +16,8 @@ function gatherChangeBody(source) {
 
 test("Sound Finder starts with Full texture and a one-bar window while retaining reductions", async () => {
   const source = await readHud();
-  assert.match(source, /useState<EarSearchTimeSpan>\("one-bar"\)/,
-    "both Sound Finder modes should start with a one-bar listening window");
+  assert.match(source, /useState<EarSearchTimeSpan>\(!isDemo && \(isStandalone \|\| kiosk\) \? "two-bars" : "one-bar"\)/,
+    "the main lab and the visual demo start with one bar; the kiosk and phone views start with two bars");
   assert.match(source, /useState<EarSearchVoice>\(isStandalone && !isDemo \? "upper" : "full"\)/,
     "only the dedicated touch view starts with the top note. The full HUD and demo keep full texture");
   for (const value of ["half-bar", "one-bar", "two-bars", "upper", "bass", "staff-anchors", "full"]) {
@@ -143,4 +143,14 @@ test("an unfinished chord cannot revive a historical future echo", async () => {
   assert.match(gate, /frozen \|\| phase !== "searching"/);
   assert.match(gate, /tracker.pendingAttacks.length > 0/);
   assert.match(gate, /clearFutureEchoes\(\);\s*return/);
+});
+
+test("kiosk Sound Finder keeps every setting in one closed Settings panel and hides the demo's working title", async () => {
+  const source = await readHud();
+  assert.match(source, /const \[open, setOpen\] = useState\(false\);/, "the Settings panel starts closed");
+  assert.match(source, /<FinderSettings>\{searchControls\}<div className=\{styles\.controls\}>\{soundControls\}<\/div>/,
+    "the kiosk panel holds both the search and the sound controls");
+  assert.match(source, /\{kiosk \? null : searchControls\}/, "the kiosk deck does not also show the search controls");
+  assert.match(source, /\{!isDemo && !kiosk && <footer className=\{styles\.footerDeck\}>/, "the kiosk has no footer of sound controls");
+  assert.match(source, /compact && builtInScore \? "Demo piece"/, "kiosk and phone call the built-in score Demo piece");
 });

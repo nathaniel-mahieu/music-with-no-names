@@ -12,7 +12,7 @@ The startup URL selects the view. Rotating the tablet or changing the screen siz
 
 The kiosk opens in **Interval Glow**, which shows the spacing between notes. Switch to **Sound Finder** for ear search over a hidden score, **Immersion** for the live Resonance Sky or **Absolute Pitch** to practice identifying notes by ear. All four tabs share one MIDI connection.
 
-To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
+To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Kiosk settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
 
 ## Android tablet
 
@@ -37,7 +37,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
    | Start URL | `https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/` |
    | [URL Whitelist](https://www.fully-kiosk.com/docs/en/faq/whitelist) | `https://nathaniel-mahieu.github.io/music-with-no-names/*` |
 
-2. **Test MIDI first.** Open the Start URL online in Fully. Tap **Connect MIDI**, allow access if asked and select the interface under **Settings → MIDI input** if needed. With the demo off, play a real key. Look for a visual response while charging. Unplug and reconnect MIDI, then play again.
+2. **Test MIDI first.** Open the Start URL online in Fully. Tap **Connect MIDI**, allow access if asked and select the interface under **Kiosk settings → MIDI input** if needed. With the demo off, play a real key. Look for a visual response while charging. Unplug and reconnect MIDI, then play again.
 
    If a key fails to register, stop here. Try the same URL and cables in [Chrome](https://developer.chrome.com/blog/web-midi-permission-prompt) to help isolate the problem. Fully uses [Android WebView](https://www.fully-kiosk.com/docs/en/faq/badweb) and needs its own MIDI test.
 
@@ -57,7 +57,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
 
 **Refresh** restarts practice from any tab, in Interval Glow, or in Sound Finder when **Sound Finder only** is on. The kiosk never schedules an automatic reload. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
 
-A fresh session starts with Orbit Study. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
+A fresh session starts with the built-in **Demo piece**, two bars at a time. Sound Finder’s own **Settings** button, next to **Reveal**, opens a panel with window length, target notes, score staff, hints, volume, tempo, chord gather and **Change score**. It is separate from the toolbar’s **Kiosk settings**. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
 
 ## Lightning iPhone alternative
 
