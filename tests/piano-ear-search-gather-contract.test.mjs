@@ -154,3 +154,34 @@ test("kiosk Sound Finder keeps every setting in one closed Settings panel and hi
   assert.match(source, /\{!isDemo && !kiosk && <footer className=\{styles\.footerDeck\}>/, "the kiosk has no footer of sound controls");
   assert.match(source, /compact && builtInScore \? "Demo piece"/, "kiosk and phone call the built-in score Demo piece");
 });
+
+test("kiosk Sound Finder: title once, Play phrase to find at the top centre, demo beside Settings, bars picked from the rail", async () => {
+  const source = await readHud();
+  assert.match(source, /kiosk \? <div className=\{styles\.identity\}><h3 id="ear-search-title"/,
+    "the kiosk heading is the music's title, with no second Sound Finder label");
+  assert.match(source, /<div className=\{styles\.kioskPlay\}>[\s\S]*?Play phrase to find<\/button>/,
+    "the main action is its own centred block");
+  assert.match(source, /\{revealButton\}\s*\{demoButton\}\s*<FinderSettings>/, "the demo starts from the header, next to Settings");
+  const rail = source.slice(source.indexOf("const songRail ="), source.indexOf("const kioskStatus ="));
+  assert.doesNotMatch(rail, /demoButton/, "the song rail's bottom strip no longer holds the demo");
+  assert.match(rail, /const canJump = start >= 0 && start !== safeChunkIndex && !isDemo;/,
+    "every bar but the current start is a tap target, inside or outside the box");
+  assert.match(rail, /onClick=\{\(\) => chooseChunk\(start\)\}/);
+  assert.match(rail, /\{framePicker\}/, "a compact dropdown stays as a fallback");
+  assert.match(source, /kiosk \? <>[\s\S]*?<div className=\{styles\.transport\}>(?:(?!frameStepper)[\s\S])*?<\/FinderSettings>/,
+    "the kiosk header drops the old arrow stepper");
+});
+
+test("kiosk staff lines flash in the same layer and colour as the clefs", async () => {
+  const [layer, css, kiosk] = await Promise.all([
+    readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.module.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/sound-finder/kiosk/kiosk.css", import.meta.url), "utf8"),
+  ]);
+  assert.match(layer, /GRAND_STAFF_LINES\.map[\s\S]*?className=\{styles\.line\}[\s\S]*?<StaffClefs \/>/, "lines and clefs render together");
+  assert.match(layer, /<div ref=\{flashRef\} className=\{styles\.flash\}[\s\S]*?\{clefs\}/, "both share the flash envelope");
+  assert.match(css, /\.baseline, \.flash \{ color: #f1f3f6; \}/);
+  assert.match(css, /\.line \{[\s\S]*?background: currentColor;/);
+  assert.match(css, /\.clefs \{[\s\S]*?fill: currentColor;/);
+  assert.match(kiosk, /\[data-pitch-staff\] > :is\(i, span\) \{ visibility: hidden; \}/, "the page's dimmer lines step aside");
+});

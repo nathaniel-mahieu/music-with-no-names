@@ -418,7 +418,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   const [auditioningAttackId, setAuditioningAttackId] = useState<string | null>(null);
   const [futureEchoes, setFutureEchoes] = useState<EarSearchFutureEcho[]>([]);
   const [futureEchoAnnouncement, setFutureEchoAnnouncement] = useState("");
-  const [audioNotice, setAudioNotice] = useState(isDemo ? DEMO_NOTICE : kiosk ? "Play on your piano, tap Hear hidden phrase to listen, or try the visual demo." : "Reference frames and attack hints play only after explicit controls. MIDI input remains silent.");
+  const [audioNotice, setAudioNotice] = useState(isDemo ? DEMO_NOTICE : kiosk ? "Play on your piano, or tap Play phrase to find to listen first. The visual demo is next to Settings." : "Reference frames and attack hints play only after explicit controls. MIDI input remains silent.");
   const gathersTexture = voice === "full" || voice === "staff-anchors";
   const eventsRef = useRef(events);
   const importTokenRef = useRef(0);
@@ -1057,7 +1057,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     disposeAudio();
     if (auditioningAttackId) setAudioNotice("Your finds are kept. Continue probing when ready.");
     onToggleDemo();
-  }}>{isStandalone ? "Demo" : "Show visual demo"}</button>;
+  }}>{isStandalone || kiosk ? "Demo" : "Show visual demo"}</button>;
   // Kiosk and phone views call the built-in score "Demo piece", not its working title.
   const compact = isStandalone || kiosk;
   const scoreTitle = compact && builtInScore ? "Demo piece" : imported?.title ?? "";
@@ -1175,6 +1175,13 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   const frameStepper = <div className={styles.chunkStepper}><button type="button" disabled={safeChunkIndex <= 0} onClick={() => { prepareTargetChange(); setChunkIndex(Math.max(0, safeChunkIndex - 1)); }} aria-label="Previous frame start">←</button><select aria-label="Frame start" title="Fixed half-bar starts; window length does not change these numbers" value={safeChunkIndex} onChange={(event) => { prepareTargetChange(); setChunkIndex(Number(event.target.value)); }}>{chunks.map((candidate, index) => <option key={candidate.ordinal} value={index}>{isStandalone || kiosk
     ? <>Bar {candidate.measureNumbers[0] ?? candidate.sourceStartMeasureIndex + 1}{candidate.startHalf === 0 ? " · 1st" : " · 2nd"}</>
     : <>Start {formatEarSearchFrameStart(candidate)}</>}</option>)}</select><button type="button" disabled={safeChunkIndex >= chunks.length - 1} onClick={() => { prepareTargetChange(); setChunkIndex(Math.min(chunks.length - 1, safeChunkIndex + 1)); }} aria-label="Next frame start">→</button></div>;
+
+  const chooseChunk = (index: number) => { prepareTargetChange(); setChunkIndex(index); };
+  const frameOption = (candidate: (typeof chunks)[number]) => `Bar ${candidate.measureNumbers[0] ?? candidate.sourceStartMeasureIndex + 1}${candidate.startHalf === 0 ? " · 1st" : " · 2nd"}`;
+  // Kiosk: the rail is the main way to choose a bar; this is the compact fallback.
+  const framePicker = <select className={styles.framePicker} aria-label="Practice from" value={safeChunkIndex} onChange={(event) => chooseChunk(Number(event.target.value))}>
+    {chunks.map((candidate, index) => <option key={candidate.ordinal} value={index}>{frameOption(candidate)}</option>)}
+  </select>;
 
   const foundNotesToggle = <label className={styles.settingsToggle}>
     <input type="checkbox" checked={showFoundNotes} onChange={(event) => {
@@ -1337,20 +1344,23 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
         aria-label={`Play sound ${item.timelineIndex + 1} as an ear hint. ${timelineStoneLabel(item.timelineIndex, item.targetIndex, matched, canProbe)}.${earlier ? " Found earlier." : ""}${futureEcho ? ` ${futureEcho.matchedNoteCount} of ${futureEcho.targetNoteCount} of its notes were in your last try.` : ""}`}>{glyph}</button>
     </li>;
   };
+  // Tap a bar to move the practice window there. Chips inside the window stay
+  // ear-hint buttons above the bar's own tap target.
   const songRail = <aside className={styles.songRail} aria-label="Song progress">
     <div className={styles.songHead}><span>Song</span><strong>{songFoundCount} of {songTotal} found</strong></div>
+    {isDemo ? null : <div className={styles.songPick}><span>Tap a bar to practise it</span>{framePicker}</div>}
     <ol ref={songListRef} className={styles.songBars}>{songBars.map((bar, index) => {
       const inWindow = windowBar(bar.measureIndex);
       const start = chunks.findIndex((candidate) => candidate.sourceStartMeasureIndex === bar.measureIndex && candidate.startHalf === 0);
-      return <li key={bar.measureIndex} data-window={inWindow || undefined} data-window-first={index === firstWindowBar || undefined} data-window-last={index === lastWindowBar || undefined}>
+      const canJump = start >= 0 && start !== safeChunkIndex && !isDemo;
+      return <li key={bar.measureIndex} data-window={inWindow || undefined} data-window-first={index === firstWindowBar || undefined} data-window-last={index === lastWindowBar || undefined} data-jump={canJump || undefined}>
         <span className={styles.barNumber}>{bar.measureNumber}</span>
         <ol aria-label={`Bar ${bar.measureNumber}`}>{bar.landings.length ? bar.landings.map(songChip) : <li><i className={styles.songChip} data-state="rest" aria-hidden="true">—</i></li>}</ol>
-        {!inWindow && start >= 0 && !isDemo ? <button type="button" className={styles.barJump} aria-label={`Practice from bar ${bar.measureNumber}`} onClick={() => { prepareTargetChange(); setChunkIndex(start); }} /> : null}
+        {canJump ? <button type="button" className={styles.barJump} aria-label={`Practice from bar ${bar.measureNumber}`} onClick={() => chooseChunk(start)} /> : null}
       </li>;
     })}</ol>
-    {isDemo ? null : <div className={styles.songFoot}>
-      {!targetLandings.length ? <small role="status">No new notes in this window. Listen, or choose other bars.</small> : tooDense ? <small role="status">Too many notes to search here. Choose a shorter window.</small> : null}
-      {demoButton}
+    {isDemo || (targetLandings.length && !tooDense) ? null : <div className={styles.songFoot}>
+      <small role="status">{!targetLandings.length ? "No new notes in this window. Listen, or choose other bars." : "Too many notes to search here. Choose a shorter window."}</small>
     </div>}
   </aside>;
   const kioskStatus = hintsPaused ? "Capture paused"
@@ -1386,18 +1396,29 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen} data-demo={isDemo || undefined} data-sound-finder={kiosk ? "kiosk" : undefined}>
     {kiosk ? <KioskStaffLayer slots={foundSlots} showFound={showFoundNotes} /> : null}
     {isDemo ? <header className={styles.demoHeader}>
-      <div className={styles.identity}><span>Sound Finder · Visual demo</span><h3 id="ear-search-title">{compact ? scoreTitle : imported.title}</h3></div>
+      <div className={styles.identity}><span>{kiosk ? "Visual demo" : "Sound Finder · Visual demo"}</span><h3 id="ear-search-title">{compact ? scoreTitle : imported.title}</h3></div>
       {demoControls}
     </header> : <header className={cx(styles.commandDeck, kiosk && styles.kioskDeck)}>
-      {kiosk ? <div className={styles.identity}><span>Sound Finder</span><h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3></div>
+      {kiosk ? <div className={styles.identity}><h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3></div>
       : <div className={styles.identity}><span>{twoHand ? "Sound Finder · two-staff path" : "Sound Finder · untimed score phrase"}</span><h3 id="ear-search-title" title={`${imported.title} · ${imported.fileName}`}>{imported.title}</h3><p title="Start numbers mark fixed half-bar positions. Changing the window length keeps the same starting point.">Start {chunk ? formatEarSearchFrameStart(chunk) : "—"} · {timeSpanLabel(timeSpan)} window{clippedAtScoreEnd ? " · ends at score end" : ""} · {twoHand ? "staff route visible · pitch locked" : "pitch locked · pending staff hidden"}</p>{scorePicker}</div>}
       {kiosk ? null : searchControls}
-      <div className={styles.transport}>
-      {frameStepper}
+      {kiosk ? <>
+        {/* The one main action, centred at the top. */}
+        <div className={styles.kioskPlay}>
+          {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}><span aria-hidden="true">■</span>Stop</button>
+            : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}><span aria-hidden="true">▶</span>Play phrase to find</button>}
+        </div>
+        <div className={styles.transport}>
+          {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset"}</button> : null}
+          {revealButton}
+          {demoButton}
+          <FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div>{foundNotesToggle}<div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings>
+        </div>
+      </> : <div className={styles.transport}>
+        {frameStepper}
         {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}>Stop</button> : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}>{hasHeard ? "Hear whole frame again" : "Hear hidden phrase"}</button>}
         {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset probes"}</button> : null}
-        {kiosk ? <>{revealButton}<FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div>{foundNotesToggle}<div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings></> : null}
-      </div>
+      </div>}
     </header>}
 
     {fileState === "loading" || fileState === "error" ? <p className={styles.scoreImportNotice} role={fileState === "error" ? "alert" : "status"}>{fileNotice}</p> : null}

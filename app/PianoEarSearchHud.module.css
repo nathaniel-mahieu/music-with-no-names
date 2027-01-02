@@ -1592,8 +1592,8 @@
 
 /* Kiosk song rail: one row per bar, a box around the bars in the window. */
 .songRail {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   min-width: 0;
   min-height: 0;
@@ -1605,6 +1605,7 @@
 .songHead span { color: var(--ear-muted); font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .songHead strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
 .songBars {
+  flex: 1;
   display: grid;
   align-content: start;
   gap: 0;
@@ -1686,7 +1687,17 @@
 .songRail .songChip[data-auditioning="true"] { color: #06130f; border-color: var(--ear-teal); background: var(--ear-teal); }
 .songFoot { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--ear-line); }
 .songFoot small { color: var(--ear-muted); font-size: .8rem; line-height: 1.35; }
-.songFoot .demoButton { justify-self: start; }
+
+/* Pick a bar: tap its row, or use the compact dropdown. */
+.songPick { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-inline: 4px; }
+.songPick > span { color: var(--ear-muted); font-size: .8rem; }
+.songRail .framePicker { flex: none; min-height: 40px; padding: 0 28px 0 10px; font-size: .84rem; font-weight: 750; }
+/* The bar's tap target sits under the chips, so window chips stay ear hints. */
+.songBars > li > ol { position: relative; z-index: 1; pointer-events: none; }
+.songBars > li > ol button { pointer-events: auto; }
+.songBars > li[data-jump] { cursor: pointer; }
+.songBars > li[data-jump]:not([data-window]):hover { border-inline-color: rgba(114, 230, 209, .45); background: rgba(114, 230, 209, .05); }
+.songBars > li[data-jump]:not([data-window]):active { background: rgba(114, 230, 209, .12); }
 
 /* Kiosk hints: a quiet status row, then four cards around the centre. */
 .hintsHead {
@@ -1741,4 +1752,38 @@
 @media (min-width: 640px) and (max-width: 900px) {
   :global([data-piano-kiosk]) .stage.kioskStage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, 1.6fr) minmax(200px, 1fr); }
   :global([data-piano-kiosk]) .kioskStage .songRail { grid-row: 2; border-right: 0; border-top: 1px solid var(--ear-line); }
+}
+
+/* Kiosk header: the score title, the main action centred, then the tools. */
+.kioskPlay { display: flex; justify-content: center; }
+.kioskPlay > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 28px;
+  font-size: 1.05rem;
+  white-space: nowrap;
+}
+.kioskPlay > button > span { font-size: .8em; }
+.kioskDeck .demoButton {
+  color: var(--ear-ink);
+  border-color: rgba(196, 209, 232, .24);
+  background: transparent;
+  font-weight: 700;
+}
+@media (min-width: 640px) {
+  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  :global([data-piano-kiosk]) .kioskDeck .identity { grid-column: 1; grid-row: 1; }
+  :global([data-piano-kiosk]) .kioskDeck .kioskPlay { grid-column: 2; grid-row: 1; }
+  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 3; grid-row: 1; justify-content: end; }
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto; }
+  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 2; flex-wrap: nowrap; }
+  :global([data-piano-kiosk]) .kioskDeck .kioskPlay { grid-column: 1 / -1; grid-row: 2; }
+  :global([data-piano-kiosk]) .kioskDeck .finderSettings { margin-inline-start: 0; }
+}
+@media (max-width: 639px) {
+  .kioskDeck .kioskPlay > button { flex: 1; }
 }

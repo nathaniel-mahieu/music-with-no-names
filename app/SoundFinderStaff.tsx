@@ -2,16 +2,18 @@ import { getPitchClassColor } from "@/lib/piano-pitch-color";
 import { GRAND_STAFF_LINES, MIDDLE_C_MIDI, pitchStaffLedgerSteps, pitchStaffStep } from "@/lib/piano-pitch-staff";
 import styles from "./SoundFinderStaff.module.css";
 
-// Anchor the curls on G4 and F3. Vector clefs keep the same baseline and
-// proportions even on phones without music fonts.
+// Anchor the curls on G4 and F3. One unit is one staff step (half a space).
+// Engraved proportions: the treble clef spans about 7 spaces (14 steps) with
+// its curl on the G line; the bass clef about 3⅓ spaces, its dots either side
+// of the F line. Vector clefs keep these even on phones without music fonts.
 export function StaffClefs() {
   return <g className={styles.clefs}>
-    <g transform="translate(5 -4)">
+    <g transform="translate(5 -4) scale(.935)">
       <path d="M.1-9.45 C2.4-7.1 1.38-5.1-.58-3.42 C-1.92-2.26-2.65-1.42-2.53-.18 C-2.38 1.22-1.1 2.14.16 2.05 C2.9 1.85 2.5-1.22.6-1.15 C-.63-1.1-1.02.22-.12.96 C-1.75.38-1.26-1.9.53-2.04 C3.49-2.3 3.62 2.1.21 2.34 C-1.62 2.46-3.1 1.32-3.11-.51 C-3.13-2.28-1.83-3.58-.04-5.02 C.8-5.71 1.39-6.92.77-8.02 C.04-7.88-.6-6.55-.37-5.08 L1.1 3.05 C1.65 6.17-2.32 5.92-1.97 3.89 C-1.8 2.89-.34 3.05-.37 4 C-.39 4.53-.88 4.84-1.36 4.73 C-.4 5.52 1.13 4.89.82 3.1 L-.63-5 C-.97-6.95-.63-8.68.1-9.45Z" />
     </g>
     <g transform="translate(4.5 4)">
-      <path d="M-2.35 5.02 C-.3 3.72 1.07 2.09.98-.09 C.88-2.65-1.97-1.98-2.06-.35 C-1.52-1.04-.31-.83-.41.19 C-.53 1.47-2.54 1.28-2.45-.26 C-2.29-2.88 2.34-2.89 2.34.04 C2.34 2.11.23 3.98-2.35 5.23Z" />
-      <circle cx="3.24" cy="-1" r=".4" /><circle cx="3.24" cy="1" r=".4" />
+      <path transform="scale(.9)" d="M-2.35 5.02 C-.3 3.72 1.07 2.09.98-.09 C.88-2.65-1.97-1.98-2.06-.35 C-1.52-1.04-.31-.83-.41.19 C-.53 1.47-2.54 1.28-2.45-.26 C-2.29-2.88 2.34-2.89 2.34.04 C2.34 2.11.23 3.98-2.35 5.23Z" />
+      <circle cx="3" cy="-1" r=".4" /><circle cx="3" cy="1" r=".4" />
     </g>
   </g>;
 }
