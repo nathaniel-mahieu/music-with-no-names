@@ -105,5 +105,44 @@ const nextOk = next.flash >= .9 && next.ledgers >= .9;
 console.log(`${"next attack".padEnd(24)} ${nextOk ? "ok" : `FAIL staff ${next.flash}, ledgers ${next.ledgers}`}`);
 if (!nextOk) failed = true;
 
+// Interval Glow: the flashed note names never cover the ring or the
+// readings. A five-note chord at tablet sizes, read about 280 ms in.
+for (const [w, h] of [[1280, 800], [960, 600]]) {
+  const p = await browser.newPage({ viewport: { width: w, height: h } });
+  await p.addInitScript(() => {
+    const listeners = new Set();
+    const input = { id: "check", name: "Check piano", manufacturer: "", state: "connected", type: "input", onmidimessage: null,
+      addEventListener: (_, l) => listeners.add(l), removeEventListener: (_, l) => listeners.delete(l) };
+    window.__midi = (bytes) => { const event = { data: new Uint8Array(bytes), timeStamp: performance.now() }; input.onmidimessage?.(event); listeners.forEach((l) => l(event)); };
+    navigator.requestMIDIAccess = async () => ({ inputs: new Map([["check", input]]), outputs: new Map(), onstatechange: null });
+  });
+  await p.goto(KIOSK_URL, { waitUntil: "networkidle" });
+  await p.waitForTimeout(700);
+  await p.getByRole("button", { name: /connect midi/i }).first().click().catch(() => {});
+  await p.waitForTimeout(300);
+  await p.evaluate((notes) => notes.forEach((n) => window.__midi([0x90, n, 90])), chord);
+  await p.waitForTimeout(280);
+  const overlaps = await p.evaluate(() => {
+    const names = [...document.querySelectorAll('[data-pitch-visual="names"] > span')].filter((e) => !e.hidden && Number(getComputedStyle(e).opacity) > .05);
+    const others = [...document.querySelectorAll(".interval-glow-stage text, .interval-glow-stage circle, .interval-glow-readings article")]
+      .filter((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden");
+    const hit = [];
+    for (const n of names) for (const part of n.children) {
+      const a = part.getBoundingClientRect();
+      for (const o of others) {
+        const b = o.getBoundingClientRect();
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left), y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x > .5 && y > .5) hit.push(`${part.textContent.trim()} × ${(o.textContent || o.tagName).trim().slice(0, 14)}`);
+      }
+    }
+    return { shown: names.length, hit: [...new Set(hit)] };
+  });
+  const bad = overlaps.shown === 0 || overlaps.hit.length > 0;
+  console.log(`${`names ${w}x${h}`.padEnd(24)} ${bad ? `FAIL ${overlaps.shown} names shown; ${overlaps.hit.join(", ")}` : `ok (${overlaps.shown} names clear)`}`);
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/names-${w}x${h}.png` });
+  if (bad) failed = true;
+  await p.close();
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);

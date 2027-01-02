@@ -61,6 +61,16 @@ test("every kiosk tab draws the bright kiosk staff, not only Sound Finder (STU-3
   assert.match(css, /body:has\(> \[data-kiosk-staff-layer\]\) \[data-pitch-staff\] > :is\(i, span\) \{ visibility: hidden; \}/);
 });
 
+test("kiosk Interval Glow in landscape keeps the staff's clefs and notes clear: gutter, ring, readings on the right (STU-33)", async () => {
+  const css = await read("sound-finder/kiosk/practice-tools.css");
+  assert.match(css, /--interval-staff-gutter: calc\(var\(--pitch-staff-note-x, 200px\) \+ 3 \* var\(--pitch-staff-step-size, 10px\)\);\s*grid-template-columns: var\(--interval-staff-gutter\) minmax\(0, 1fr\) minmax\(200px, 22%\);/);
+  assert.match(css, /\.is-kiosk \.interval-glow-readings \{\s*grid-area: 1 \/ 3;/, "readings sit right of the ring");
+  assert.match(css, /\.is-kiosk \.interval-glow-stage \{ grid-area: 1 \/ 2; \}/, "the ring sits right of the gutter");
+  // The flashed note names sit over the readings column, clear of the ring's 12 (STU-374 review).
+  assert.match(css, /body:has\(\[data-piano-kiosk\] \.piano-interval-glow\.is-kiosk\) \[data-pitch-visual="names"\] \{\s*right: 12px;\s*left: auto;/);
+  assert.match(css, /\.is-kiosk \.interval-glow-readings \{\s*grid-area: 1 \/ 3;[^}]*align-content: end;/);
+});
+
 test("the kiosk staff clears whenever the page clears its flashes: tab change, hidden trial, settings (STU-33 review)", async () => {
   const [visuals, layer] = await Promise.all([read("PitchVisuals.tsx"), read("sound-finder/kiosk/KioskStaffLayer.tsx")]);
   assert.match(visuals, /const clearFlashes = useCallback\(\(\) => \{[\s\S]*?clearListenersRef\.current\.forEach\(\(listener\) => listener\(\)\);\s*\}, \[\]\);/);
