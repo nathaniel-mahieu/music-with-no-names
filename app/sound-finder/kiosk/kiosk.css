@@ -80,7 +80,8 @@
 /* At 900 px and below the tabs fill the first row, the tool's controls,
    Hum, MIDI and the menu the second, so nothing overlaps or runs offscreen. */
 @media (max-width: 900px) {
-  [data-piano-kiosk] { --kiosk-bar-h: 113px; }
+  /* Two rows only while the tabs show; Sound Finder only hides them. */
+  [data-piano-kiosk]:has(.kiosk-tabs) { --kiosk-bar-h: 113px; }
   .kiosk-toolbar { flex-wrap: wrap; row-gap: 6px; }
   .kiosk-tabs { flex: 1 0 100%; }
   .kiosk-tabs button { flex: 1 1 0; min-width: 0; padding-inline: 6px; }

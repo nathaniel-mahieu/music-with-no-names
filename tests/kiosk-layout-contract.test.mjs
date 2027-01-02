@@ -22,7 +22,11 @@ test("kiosk Interval Glow fits one screen: no intro or boundary text, bloom mode
 
 test("kiosk bar: two rows at 900 px and below, tab names that contain the visible text, demo actions alone (STU-340)", async () => {
   const [toolbar, css, hud, hudCss] = await Promise.all([read("sound-finder/kiosk/KioskToolbar.tsx"), read("sound-finder/kiosk/kiosk.css"), read("PianoEarSearchHud.tsx"), read("PianoEarSearchHud.module.css")]);
-  assert.match(css, /@media \(max-width: 900px\) \{\s*\[data-piano-kiosk\] \{ --kiosk-bar-h: 113px; \}\s*\.kiosk-toolbar \{ flex-wrap: wrap;/);
+  // Two rows only while the tabs show: Sound Finder only keeps the one-row height (STU-348).
+  assert.match(css, /@media \(max-width: 900px\) \{[^}]*\[data-piano-kiosk\]:has\(\.kiosk-tabs\) \{ --kiosk-bar-h: 113px; \}\s*\.kiosk-toolbar \{ flex-wrap: wrap;/);
+  assert.doesNotMatch(css, /\[data-piano-kiosk\] \{ --kiosk-bar-h: 113px; \}/);
+  // Phone widths: demo labels wrap inside their own buttons (STU-348).
+  assert.match(hudCss, /@media \(max-width: 390px\) \{\s*\.kioskBarDemo \.kioskPlay > button \{[^}]*white-space: normal;/);
   assert.match(css, /\.kiosk-menu \{\s*position: fixed;\s*top: var\(--kiosk-bar-h\);/);
   assert.match(toolbar, /aria-label=\{tabName\(tool\.id, tool\.label\)\}/);
   assert.match(toolbar, /return label\.includes\(SHORT_LABELS\[id\]\) \? label : `\$\{label\} \$\{SHORT_LABELS\[id\]\}`;/);

@@ -1794,6 +1794,11 @@
 .kioskBar.kioskBarDemo { display: flex; justify-content: flex-end; }
 .kioskBarDemo .kioskPlay { min-width: 0; }
 .kioskBarDemo .kioskPlay > button { flex: 0 1 auto; min-width: 0; padding-inline: 14px; font-size: .9rem; }
+/* Phone widths: each label wraps inside its own button instead of
+   spilling over the next one, so a tap always reaches the word's action. */
+@media (max-width: 390px) {
+  .kioskBarDemo .kioskPlay > button { justify-content: center; padding-inline: 3px; white-space: normal; text-align: center; line-height: 1.1; }
+}
 .kioskBar > .revealButton { grid-column: 3; justify-self: end; width: auto; min-height: 46px; padding-inline: 18px; font-weight: 700; }
 .kioskPlay { display: flex; justify-content: center; gap: 8px; }
 .kioskPlay > button {
