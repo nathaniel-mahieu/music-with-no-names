@@ -1,6 +1,6 @@
 # Music With No Names — Brief
 
-_Written 2026-12-30 by Chief of Staff from the repository at `027c2d7`. Updated 2027-01-01 with the board's answers and the Sound Finder kiosk commit `7b8aa91`._
+_Written 2026-12-30 by Chief of Staff from the repository at `027c2d7`. Updated 2027-01-01 with the board's answers and the Sound Finder kiosk commit `7b8aa91`. Kiosk browser check added 2027-01-02._
 
 ## What it is
 
@@ -23,7 +23,7 @@ An in-browser music-learning lab. It teaches music through sound itself (frequen
 | Voice | Microphone pitch coach (audio is not recorded or uploaded) |
 | **Piano** (where most recent work happened) | Silent MIDI companion with many lenses: Immersion / Resonance Sky, Research HUD, Scale Gravity, Scale Quality, Sight Shapes, EchoKey, Score Flow (MusicXML import plus play-along), **Sound Finder** (untimed ear search over a hidden score, currently v2.34), **Absolute Pitch**, and **Anchor Drill** (spaced pitch recall) |
 | Color & Texture | Its own lab under More → Pitch relationships, not a Piano lens: an authored demo of overlapping notes shown as colour and texture |
-| **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Interval Glow, with tabs for Sound Finder, Immersion and Absolute Pitch, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
+| **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Interval Glow, with a menu for Sound Finder, Immersion and Absolute Pitch, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
 | Site-wide pitch visuals | Grand-staff glow, edge rim, note-name flash and live hum tracking |
 | Technical Notes | Implementation and model reference, model cards and the pitch-colour appendix |
 
@@ -60,9 +60,13 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 
 **All eight checks remain open.** Pages serves the three views and the offline service worker shipped in `7b8aa91`. Only vendor instructions have been checked for the local setup. Test a real key while charging, let the first online visit finish caching in Fully, then check offline practice and restart with the piano attached. Android may still require an unlock.
 
-## Current health (verified 2027-01-01 at `7b8aa91`)
+## Kiosk browser check (2027-01-02)
 
-- Pages deploy of `cbe4650` (latest, PR #3): succeeded. The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
+After the [Pages deployment](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53256721898) of [PR #16](https://github.com/nathaniel-mahieu/music-with-no-names/pull/16) (`f7a53a7`), a Chromium test with simulated MIDI notes 84 and 88 showed both sets of ledger lines beneath the notes. Switching **Glow flash** off mid-chord cleared the notes, staff flash and ledgers together. The next chord showed its ledgers with Glow off. Offline **Refresh** and the visual demo also worked. All eight real-tablet checks remain open.
+
+## Earlier checks (2027-01-01)
+
+- Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
 - `pnpm test`: 627/627 passed at `7b8aa91`. Every non-render test file already ran. Nine files were missing from the script's list, but other test files import them (`accessibility-contract`, `piano-ear-search-model` and `piano-ear-search-session`), so none was skipped. An earlier version of this brief wrongly called them orphaned.
 - **Since `6f0369a` (PR #2, STU-30):** `pnpm test` finds test files by filename, so the file list is complete. It still runs the same 627 distinct cases, but some run more than once: 59 twice and 7 keyboard cases three times. That makes 700 runs across 53 files, none skipped. `pnpm verify` builds and then adds the 2 render tests: 702 runs of 629 distinct cases across 54 files. Removing the duplicate runs is backlog item 3a.
 - **`pnpm lint`: passes since PR #4 (STU-29).** At `7b8aa91` it failed with 4 errors (the kiosk commit fixed three). All are React-hooks rules: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
