@@ -49,3 +49,4 @@ _One line per decision, oldest first. Entries before 2026-12-30 are reconstructe
 - 2027-01-02 — Pair the kiosk script’s hit testing with taps on “demo” in both buttons. The script checks which button owns the text. The taps confirm that Replay starts another run and Exit returns to practice. [STU-353, PR #21]
 - 2027-01-02 — Check the visible staff on each kiosk tab and interrupt a flash during testing. The page staff can measure full opacity while hidden, and waiting for a flash to finish misses ledger lines that outlast their note. [STU-362]
 - 2027-01-02 — Check Interval Glow with the note names flashing. A ring that fits its container can still have its top number hidden by a played note’s name. [STU-374]
+- 2027-01-02 — Include five distinct black keys in the Interval Glow layout check. Octave doublings share a label, while sharps and their alternate spellings can wrap over a reading. [STU-382]
