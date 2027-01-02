@@ -10,6 +10,13 @@ _The Chief of Staff ranked these items on 2027-01-01 after the board answered ST
    In **Sound Finder**, open **Menu → Visuals**. Use **Staff-positioned** with all four flashes on. Play C6 and E6 together (MIDI 84 and 88). Switch **Glow flash** off while the notes are visible. The notes and their ledger lines should disappear together. Play the chord again with Glow off. Both notes should appear over their ledger lines. Restore the original settings.
 
    *All eight [kiosk checks](BRIEF.md#what-done-means) are open.* Record pass or fail for each and file an Eng issue for every failure. No device changes or purchases are approved.
+
+   **Companion browser checks for Eng (STU-321, STU-328).** Use Chromium with simulated MIDI on the Pages build and repeat the staff measurement after deployment. Keep these results separate from the eight tablet checks.
+
+   - In **Interval Glow** at 1920 × 1200 with normal motion, send MIDI 64. Pause the foreground staff animation at 400 ms. Check computed opacity 1 on `[data-pitch-staff="foreground-flash"]` and height about 2.30 px on its first `i`. At 1280 × 800, send MIDI 88 and check both the centre and quarter-note ledgers for a minimum weight of 2 CSS px.
+   - In **Sound Finder** on the demo piece, select **Top notes** and send MIDI 90. The down arrow should stay inside its icon, clear of the hint. Select **Progress only** and reset. All four cards should say “Play a note to start” until the first attempt.
+   - Check that **Play** and **Reveal** have separate tap targets at 481 px with MIDI connected and 561 px with MIDI unavailable. In desktop Piano Lab at 1366 × 768, open **Sound Finder → Try original Orbit Study** and check that **Reveal exact map** shares the row with the playback controls.
+
 2. ~~**Make `pnpm lint` pass.**~~ — Eng — **Done 2027-01-01** in PR #4 (`573140f`). Item 4 now depends only on CI setup.
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
    *Done when:* `pnpm lint` exits 0 with no rules disabled, and `pnpm verify` still passes.

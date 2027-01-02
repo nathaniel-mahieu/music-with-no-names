@@ -64,6 +64,10 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 
 After the [Pages deployment](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53256721898) of [PR #16](https://github.com/nathaniel-mahieu/music-with-no-names/pull/16) (`f7a53a7`), a Chromium test with simulated MIDI notes 84 and 88 showed both sets of ledger lines beneath the notes. Switching **Glow flash** off mid-chord cleared the notes, staff flash and ledgers together. The next chord showed its ledgers with Glow off. Offline **Refresh** and the visual demo also worked. All eight real-tablet checks remain open.
 
+### Interval Glow baseline before PR #18
+
+On 2027-01-02, Chromium at 1920 × 1200 with simulated MIDI 64 showed why the shared staff was hard to see. At 400 ms on the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/), the note was fully opaque while the foreground staff had opacity 0.177 and 1 px lines. The local Pages build of [PR #18](https://github.com/nathaniel-mahieu/music-with-no-names/pull/18) at `3f22912` measured opacity 1 and 2.30 px lines at the same point. The faint background stayed at opacity 0.1 and 1 px in both builds. These are pre-merge measurements. Sound Finder draws a separate staff, so testing that tab alone misses this difference.
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
