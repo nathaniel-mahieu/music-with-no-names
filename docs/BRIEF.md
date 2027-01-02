@@ -90,6 +90,12 @@ On [Pages at `894051b`](https://github.com/nathaniel-mahieu/music-with-no-names/
 
 In Chromium at 1280 × 800 and 960 × 600, the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/) still showed reading cards over both clefs and the played notes before the layout change. On the local build of [PR #28](https://github.com/nathaniel-mahieu/music-with-no-names/pull/28) (`83cc03c`), the cards moved to the right and both clefs and all five simulated notes were clear. All 12 ring positions fit above the keyboard, but the flashing **E** covered part of **12** at both sizes. [STU-374]
 
+### Kiosk recheck (2027-01-02)
+
+In local Chromium on [PR #26](https://github.com/nathaniel-mahieu/music-with-no-names/pull/26) (`cb02b0c`), all four tabs flashed at full opacity with 2.3 px staff lines at 1280 × 800. Switching tabs or starting a no-feedback cold check cleared MIDI 88, the staff flash and the ledger lines together. The next note lit all three again. [STU-382]
+
+On [PR #28](https://github.com/nathaniel-mahieu/music-with-no-names/pull/28) (`924c02e`), **C E G** cleared the ring and cards at 960 × 600 and 1280 × 800. Five black keys produced a second row of names that covered **In time** and its first line at 960 × 600 and 1024 × 600. The same names fit at 1280 × 800. These checks used simulated MIDI. The eight tablet checks remain open. [STU-382]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
