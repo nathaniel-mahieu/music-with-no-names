@@ -272,3 +272,8 @@ test("kiosk menu rows stay put until a tap lands, and the map keeps focus with C
   assert.match(css, /@media \(max-width: 480px\) \{\s*\.kioskBar \{ grid-template-columns: minmax\(0, 1fr\) auto; gap: 6px; \}/,
     "a phone-width kiosk keeps Play and Reveal apart");
 });
+
+test("a Visuals change clears the kiosk ledger and staff flashes with the page's (STU-302 follow-up)", async () => {
+  const layer = await readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8");
+  assert.match(layer, /for \(const ref of \[flashRef, ledgerRef\]\) ref\.current\?\.getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation\.cancel\(\)\);\s*\}, \[settings\]\);/);
+});
