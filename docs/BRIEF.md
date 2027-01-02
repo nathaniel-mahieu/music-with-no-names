@@ -86,6 +86,10 @@ In local Chromium at `d2bb43c`, the ring measured 193 px high at 640 × 480 and 
 
 On [Pages at `894051b`](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53327606971), only Sound Finder used the kiosk staff. In local Chromium at 1280 × 800 on [PR #26](https://github.com/nathaniel-mahieu/music-with-no-names/pull/26) (`2a6c521`), all four tabs showed one bright staff with 2.3 px lines. Switching to Immersion or starting a no-feedback cold check during a MIDI 88 flash cleared the note but briefly left its ledger lines over the new screen. Desktop Piano Lab kept its 820 ms note flash. [STU-362]
 
+### Interval Glow layout review (2027-01-02)
+
+In Chromium at 1280 × 800 and 960 × 600, the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/) still showed reading cards over both clefs and the played notes before the layout change. On the local build of [PR #28](https://github.com/nathaniel-mahieu/music-with-no-names/pull/28) (`83cc03c`), the cards moved to the right and both clefs and all five simulated notes were clear. All 12 ring positions fit above the keyboard, but the flashing **E** covered part of **12** at both sizes. [STU-374]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
