@@ -21,13 +21,19 @@ test("Sound Finder hints say plainly what to try next", () => {
   assert.equal(intervalHint(feedback([64], [67], [60]), 1).title, "Wider");
   assert.equal(intervalHint(feedback([69], [67], [60]), 1).title, "Narrower");
   assert.equal(intervalHint(feedback([57], [67], [60]), 1).title, "Go the other way");
-  assert.equal(intervalHint(null, 0).title, "Find the first note");
+  assert.equal(intervalHint(feedback([62], [60]), 0).title, "Not yet");
   assert.equal(chordHint(feedback([60, 76], [60, 64, 67])).title, "Add a note");
   assert.equal(chordHint(feedback([60, 64, 67, 72], [60, 64, 67])).title, "Use fewer notes");
   assert.equal(chordHint(feedback([60, 67, 76], [60, 64, 67])).title, "Right family, move notes");
   assert.equal(chordHint(feedback([60, 62, 64], [60, 64, 67])).title, "Spread wider");
   assert.equal(scaleHint(feedback([61], [60])).title, "Outside the key");
   assert.equal(scaleHint(feedback([62], [60])).title, "In the key");
+});
+
+test("every card's first-screen instruction is Play a note to start, and nothing more", () => {
+  for (const hint of [octaveHint(null), directionHint(null), intervalHint(null, 0), chordHint(null), scaleHint(null)]) {
+    assert.deepEqual({ ...hint }, { title: "Play a note to start", body: "" });
+  }
 });
 
 test("Sound Finder hints never mention the optional reference or the clock", () => {
@@ -61,4 +67,34 @@ test("song finds survive a window round trip and a target-notes round trip", asy
   assert.deepEqual([...finds[full]], ["a"]);
   assert.deepEqual([...finds[top]].sort(), ["a", "b"]);
   assert.equal(recordSongFinds(finds, full, ["a"]), finds);
+});
+
+test("Progress only: start prompt before the first try, hidden after a find or a miss, through Stop, full playback and Reset", async () => {
+  const { advanceEarSearchTracker, createEarSearchTracker } = await import("../lib/piano-ear-search-model.ts");
+  const { rearmEarSearchTracker } = await import("../lib/piano-ear-search-session.ts");
+  const { visibleHintCard, PLAY_TO_START, PROGRESS_ONLY_HIDDEN } = await import("../lib/sound-finder-hints.ts");
+  const target = [landing("a", [72]), landing("b", [74]), landing("c", [76])];
+  // The card the kiosk renders from a tracker, as PianoEarSearchHud does.
+  const card = (tracker: ReturnType<typeof createEarSearchTracker>) =>
+    visibleHintCard(octaveHint(tracker.latest ?? null), true, tracker.probeCount);
+  const play = (tracker: ReturnType<typeof createEarSearchTracker>, id: number, note: number) =>
+    advanceEarSearchTracker(target, tracker, [{ id, note, onsetMs: id * 1_000 }], { chordWindowMs: 40, nowMs: id * 1_000 + 500 });
+
+  let tracker = createEarSearchTracker(target, 0);
+  assert.deepEqual(card(tracker), PLAY_TO_START);
+  // A find (MIDI 72), then a miss (MIDI 90).
+  for (const [id, note] of [[1, 72], [2, 90]] as const) {
+    tracker = play(tracker, id, note);
+    assert.deepEqual(card(tracker), PROGRESS_ONLY_HIDDEN, `after MIDI ${note}`);
+    // Stop or a finished replay of an unfinished pass: feedback clears, the tries stay.
+    for (const options of [{}, { restartCompleted: true }]) {
+      const replayed = rearmEarSearchTracker(target, tracker, id + 10, options);
+      assert.equal(replayed.latest, null);
+      assert.deepEqual(card(replayed), PROGRESS_ONLY_HIDDEN, `replay after MIDI ${note} keeps hints hidden`);
+    }
+  }
+  // Reset starts a fresh pass, so the start prompt returns.
+  assert.deepEqual(card(rearmEarSearchTracker(target, tracker, 20, { resetProgress: true })), PLAY_TO_START);
+  // With hints on, the real cue always shows.
+  assert.deepEqual(visibleHintCard(PLAY_TO_START, false, 5), PLAY_TO_START);
 });

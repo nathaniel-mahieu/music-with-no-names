@@ -104,7 +104,7 @@ test("site-wide staff flashes overlay content with synchronized left quarter not
   assert.doesNotMatch(visuals, /clip-path|ResizeObserver|marginStaffRef/,
     "flashing staff lines must cross the HUD and page content, without an occlusion mask");
   assert.match(css, /\.foregroundStaff \{ z-index: 7; opacity: 0; \}/);
-  assert.match(visuals, /animate\(foregroundStaffRef\.current, \.62, \.42\)/);
+  assert.match(visuals, /animateMarker\(foregroundStaffRef\.current\)/);
   assert.match(visuals, /<span key=\{midi\} data-midi-note=\{midi\}[^>]*>[\s\S]*data-quarter-note=\{midi\}[\s\S]*className=\{styles\.taperedNote\}/,
     "quarter note and tapered marker must share the same animated per-note layer");
   assert.match(visuals, /viewBox="-2\.3 -8 4\.6 16"/);

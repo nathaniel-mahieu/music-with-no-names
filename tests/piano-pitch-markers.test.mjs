@@ -79,13 +79,31 @@ test("quarter notes and tapered spikes share the dedicated per-pitch marker anim
   assert.match(layer, /className=\{styles.notehead\}/);
 });
 
+test("the flashing staff holds at full strength for as long as the notes (STU-321)", async () => {
+  const [source, css] = await Promise.all([
+    readSource("../app/PitchVisuals.tsx"),
+    readSource("../app/PitchVisuals.module.css"),
+  ]);
+  // Same envelope and hold scale as the note markers, not a 62% peak.
+  assert.match(source, /animateMarker\(foregroundStaffRef.current\)/);
+  assert.doesNotMatch(source, /animate\(foregroundStaffRef.current/);
+  // Lines: at least 2 px or 0.12 of a step, in the clefs' ink; ledgers match.
+  assert.match(css, /--pitch-flash-line-weight: max\(2px, calc\(\.12 \* var\(--pitch-staff-step-size\)\)\);/);
+  assert.match(css, /\.foregroundStaff > i \{\s*height: var\(--pitch-flash-line-weight\);/);
+  assert.match(css, /\.staff \{ z-index: 0; color: var\(--pitch-staff-ink, #c5ccd8\); \}/);
+  assert.match(css, /\.ledger \{[^}]*height: var\(--pitch-flash-line-weight\); background: var\(--pitch-staff-ink\);/);
+  // Quarter-note ledgers: the same px weight as the staff, not SVG units that shrink below 2 px.
+  assert.match(css, /\.quarterLedger \{ stroke: var\(--pitch-staff-ink\); stroke-width: var\(--pitch-flash-line-weight\); vector-effect: non-scaling-stroke; \}/);
+  // The faint baseline keeps 1 px lines.
+  assert.match(css, /\.staff > i \{[^}]*height: 1px;/);
+});
+
 test("solid markers stay above the wash without changing the other visual envelopes", async () => {
   const [source, css] = await Promise.all([
     readSource("../app/PitchVisuals.tsx"),
     readSource("../app/PitchVisuals.module.css"),
   ]);
   assert.match(source, /animate\(glowRef.current\?\.children.item\(note\), \.42, \.31\)/);
-  assert.match(source, /animate\(foregroundStaffRef.current, \.62, \.42\)/);
   assert.match(source, /animateEdge\(halo\);\s*animateEdge\(rim\)/);
   assert.match(source, /const animation = animateEdge\(label\)/);
   assert.match(css, /\.glow \{ z-index: 8; \}/);

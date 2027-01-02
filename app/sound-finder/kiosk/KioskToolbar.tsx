@@ -104,10 +104,12 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
   const activeLabel = tools.find(({ id }) => id === active)?.label ?? "";
   return <header className="kiosk-toolbar">
     <h1 className="sr-only" id="piano-workspace-title">Piano practice</h1>
-    {/* One slim bar: the active tool's main controls, MIDI and the menu. */}
+    {/* One slim bar: the active tool's main controls, Hum, MIDI and the menu. */}
     <div id={KIOSK_BAR_SLOT} className="kiosk-bar-slot" data-tool={active}>
       {active === "ear-search" ? null : <strong className="kiosk-bar-title">{activeLabel}</strong>}
     </div>
+    {/* Hum sits beside MIDI, so it can be turned on and off in one tap. */}
+    <div className="kiosk-hum"><HumMonitorToggle /></div>
     <button type="button" className="kiosk-midi" data-connected={connected && !paused}
       disabled={waiting} onClick={paused ? onToggleCapture : midi.phase === "idle" ? midi.connect : openSettings}>
       <i aria-hidden="true" />{midiLabel}
@@ -127,7 +129,6 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
         >{label}</button>)}
       </nav>
       <div className="kiosk-actions">
-        <HumMonitorToggle />
         <PitchVisualSettingsMenu />
         <button type="button" aria-haspopup="dialog" onClick={openSettings}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">

@@ -239,7 +239,9 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
       noteFlashListenersRef.current.forEach((listener) => listener([...valid]));
     }
     if (staffMode && current.staffFlash) {
-      animate(foregroundStaffRef.current, .62, .42);
+      // The lines and clefs stay at full strength for as long as the note
+      // they frame, then fade with it (same envelope, same hold scale).
+      animateMarker(foregroundStaffRef.current);
       staffFlashListenersRef.current.forEach((listener) => listener([...valid]));
     }
     if (current.nameFlash) {

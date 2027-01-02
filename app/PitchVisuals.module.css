@@ -1,5 +1,9 @@
 .geometry {
   --pitch-staff-step-size: clamp(5px, 1.6svh, 20px);
+  /* Clefs, flash lines and ledgers share one ink. Flash lines are at least
+     2 px, or 0.12 of a staff step on large screens. */
+  --pitch-staff-ink: #c5ccd8;
+  --pitch-flash-line-weight: max(2px, calc(.12 * var(--pitch-staff-step-size)));
   --pitch-staff-middle-c: 54svh;
   --pitch-staff-note-x: clamp(112px, 11vw, 180px);
 }
@@ -16,7 +20,7 @@
 }
 
 .staff[hidden], .glow[hidden], .edgeGlow[hidden], .notes[hidden] { display: none; }
-.staff { z-index: 0; color: #c5ccd8; }
+.staff { z-index: 0; color: var(--pitch-staff-ink, #c5ccd8); }
 .baseline { opacity: .1; }
 .baseline[data-hum-monitoring="true"] { opacity: .17; }
 .foregroundStaff { z-index: 7; opacity: 0; }
@@ -72,6 +76,12 @@
   height: 1px;
   background: currentColor;
 }
+/* The flashing staff: heavier lines centred on their step, so they read as
+   clearly as the clefs. The faint baseline keeps its 1 px lines. */
+.foregroundStaff > i {
+  height: var(--pitch-flash-line-weight);
+  transform: translateY(-50%);
+}
 
 .clef {
   position: absolute;
@@ -99,10 +109,11 @@
 .taperedNote { width: min(76vw, 1100px); height: calc(1.05 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
 .notes > span > .quarterNote { left: var(--pitch-staff-note-x); width: calc(4.6 * var(--pitch-staff-step-size)); height: calc(16 * var(--pitch-staff-step-size)); overflow: visible; fill: var(--pitch-glow-color); }
 .quarterStem { fill: none; stroke: var(--pitch-glow-color); stroke-width: .15; stroke-linecap: round; }
-.quarterLedger { stroke: #d4dbe7; stroke-width: .075; }
+/* Same weight as the flash lines, in screen pixels rather than SVG units. */
+.quarterLedger { stroke: var(--pitch-staff-ink); stroke-width: var(--pitch-flash-line-weight); vector-effect: non-scaling-stroke; }
 .quarterAccidental { font-family: "Noto Music", "Apple Symbols", serif; font-size: 2.4px; }
 .notehead { width: calc(1.4 * var(--pitch-staff-step-size)); height: calc(.95 * var(--pitch-staff-step-size)); border-radius: 50%; background: var(--pitch-glow-color); transform: translate(-50%, -50%) rotate(-18deg) !important; }
-.ledger { width: calc(3.2 * var(--pitch-staff-step-size)); height: 1px; background: #d4dbe7; }
+.ledger { width: calc(3.2 * var(--pitch-staff-step-size)); height: var(--pitch-flash-line-weight); background: var(--pitch-staff-ink); }
 .accidental { margin-left: calc(-2.2 * var(--pitch-staff-step-size)); color: var(--pitch-glow-color); font-family: "Noto Music", "Apple Symbols", serif; font-size: calc(2.1 * var(--pitch-staff-step-size)); font-weight: 400; line-height: 1; }
 .verticalGlow > span { inset: 0 auto 0 var(--pitch-glow-position); width: min(44%, 44rem); transform: translateX(-50%); background: linear-gradient(90deg, transparent, var(--pitch-glow-color) 50%, transparent); }
 

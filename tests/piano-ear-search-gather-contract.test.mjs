@@ -161,18 +161,20 @@ test("kiosk Sound Finder: one slim bar with Play phrase to find, Reveal, MIDI an
   const toolbar = await readFile(new URL("../app/sound-finder/kiosk/KioskToolbar.tsx", import.meta.url), "utf8");
   const bar = source.slice(source.indexOf("<KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>\n        <div className={styles.identity}>"), source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"));
   assert.match(bar, /<div className=\{styles\.identity\}><h3 id="ear-search-title"/, "the bar's heading is the music's title only");
-  assert.match(bar, /<div className=\{styles\.kioskPlay\}>[\s\S]*?Play phrase to find<\/button>[\s\S]*?\{revealButton\}/,
+  assert.match(bar, /<div className=\{styles\.kioskPlay\}>[\s\S]*?<span className=\{styles\.playLabel\}>Play<span className=\{styles\.playRest\}> phrase to find<\/span><\/span><\/button>[\s\S]*?\{revealButton\}/,
     "the bar holds the main action and Reveal");
   assert.doesNotMatch(bar, /demoButton|FinderSettings|resetSearch|frameStepper/, "everything else is in the menu");
   const menu = source.slice(source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"), source.indexOf("</KioskSlot>", source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>")));
   assert.match(menu, /resetSearch[\s\S]*?\{demoButton\}[\s\S]*?<FinderSettings>/, "Reset, Demo and Settings move to the menu");
-  // The toolbar keeps MIDI status and the menu button; the tool tabs, hum,
+  // The toolbar keeps Hum, MIDI status and the menu button; the tool tabs,
   // Visuals, Kiosk settings and Refresh live in the slide-out panel.
   const menuPanel = toolbar.slice(toolbar.indexOf('<aside ref={menuRef} id="kiosk-menu"'), toolbar.indexOf("</aside>"));
   const barPart = toolbar.slice(toolbar.indexOf('<header className="kiosk-toolbar">'), toolbar.indexOf('<aside ref={menuRef}'));
   assert.match(barPart, /className="kiosk-midi"/);
+  assert.match(barPart, /<div className="kiosk-hum"><HumMonitorToggle \/><\/div>\s*<button type="button" className="kiosk-midi"/, "Hum sits in the bar, beside MIDI");
+  assert.doesNotMatch(menuPanel, /<HumMonitorToggle \/>/, "Hum is no longer in the slide-out");
   assert.match(barPart, /aria-label="Menu" aria-expanded=\{menuOpen\} aria-controls="kiosk-menu"/);
-  for (const part of [/<nav aria-label="Practice tools">/, /<HumMonitorToggle \/>/, /<PitchVisualSettingsMenu \/>/, /Kiosk settings/, /Refresh/]) {
+  for (const part of [/<nav aria-label="Practice tools">/, /<PitchVisualSettingsMenu \/>/, /Kiosk settings/, /Refresh/]) {
     assert.match(menuPanel, part);
     assert.doesNotMatch(barPart, part);
   }
@@ -181,7 +183,7 @@ test("kiosk Sound Finder: one slim bar with Play phrase to find, Reveal, MIDI an
   assert.match(rail, /const canJump = start >= 0 && start !== safeChunkIndex && !isDemo;/,
     "every bar but the current start is a tap target, inside or outside the box");
   assert.match(rail, /onClick=\{\(\) => chooseChunk\(start\)\}/);
-  assert.match(rail, /\{framePicker\}/, "a compact dropdown stays as a fallback");
+  assert.match(rail, /<span>Song<\/span>\{isDemo \? null : framePicker\}/, "a compact dropdown stays as a fallback, with no label or found counter");
 });
 
 test("kiosk exact map: Reveal turns into Close in the same place, with no explanatory text", async () => {
@@ -276,4 +278,24 @@ test("kiosk menu rows stay put until a tap lands, and the map keeps focus with C
 test("a Visuals change clears the kiosk ledger and staff flashes with the page's (STU-302 follow-up)", async () => {
   const layer = await readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8");
   assert.match(layer, /for \(const ref of \[flashRef, ledgerRef\]\) ref\.current\?\.getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation\.cancel\(\)\);\s*\}, \[settings\]\);/);
+});
+
+test("STU-321 review fixes: arrow pivot, compact Play, Sound scoped to kiosk and phone, Progress only first screen", async () => {
+  const source = await readHud();
+  const css = await readFile(new URL("../app/PianoEarSearchHud.module.css", import.meta.url), "utf8");
+  // One pivot for the direction arrow: the transform attribute names (24, 24); CSS adds none.
+  assert.match(source, /transform=\{pointing === "down" \? "rotate\(180 24 24\)" : pointing === "neutral" \? "rotate\(45 24 24\)" : undefined\}/);
+  assert.doesNotMatch(css, /\.hintIcon[^{]*\{[^}]*transform-origin/);
+  // Hum shares the bar: "Play" alone below 900 px, with MIDI on or off.
+  assert.match(css, /@media \(max-width: 900px\) \{\s*\.kioskBar \.playRest \{ display: none; \}/);
+  // The Sound setting, its saved choice and the piano voice belong to the kiosk and phone only.
+  assert.match(source, /const soundChoice = isStandalone \|\| kiosk \? sound : null;/);
+  assert.match(source, /\{soundChoice \? <label><span>Sound<\/span>/);
+  assert.match(source, /if \(isStandalone \|\| kiosk\) \{\s*try \{ setSound\(parseSoundFinderSound/);
+  assert.equal(source.match(/scheduleLegacyTriangleNote\(/g)?.length, 2, "the main lab's phrase and hint keep the triangle voice");
+  assert.doesNotMatch(source, /scheduleSoundFinderNote\(context!, master!, sound,/);
+  // Progress only keys on the pass's try count, which survives a replay (tests/sound-finder-hints.test.ts).
+  assert.match(source, /<strong>\{visibleHintCard\(cue, blind, attempts\)\.title\}<\/strong>/);
+  assert.match(source, /const attempts = evaluation\?\.probeCount \?\? 0;/);
+  assert.doesNotMatch(source, /blind && feedback/);
 });

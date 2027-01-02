@@ -65,6 +65,17 @@
 }
 
 .kiosk-toolbar .kiosk-menu-button { padding: 0; }
+/* Hum in the bar matches the MIDI button beside it. */
+.kiosk-toolbar .kiosk-hum > div > button {
+  min-height: 46px;
+  gap: 8px;
+  padding: 0 clamp(9px, 1vw, 16px);
+  font-size: .85rem;
+  border-color: var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.kiosk-toolbar .kiosk-hum > div > button > i { width: 8px; height: 8px; }
 .kiosk-menu-button[aria-expanded="true"] { border-color: var(--piano-blue); }
 
 .kiosk-midi i {
@@ -148,6 +159,7 @@
   .kiosk-toolbar { gap: 6px; }
   .kiosk-toolbar > .kiosk-midi { padding-inline: 10px; font-size: 0; gap: 0; }
   .kiosk-toolbar > .kiosk-midi i { width: 10px; height: 10px; }
+  .kiosk-toolbar .kiosk-hum > div > button { padding-inline: 10px; }
 }
 
 /* Sound Finder draws its own staff lines and vector clefs (KioskStaffLayer),
