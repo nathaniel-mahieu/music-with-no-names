@@ -60,3 +60,10 @@ test("every kiosk tab draws the bright kiosk staff, not only Sound Finder (STU-3
   // With the layer on screen, the page staff's dim lines and font clefs step aside.
   assert.match(css, /body:has\(> \[data-kiosk-staff-layer\]\) \[data-pitch-staff\] > :is\(i, span\) \{ visibility: hidden; \}/);
 });
+
+test("kiosk Interval Glow in landscape keeps the staff's clefs and notes clear: gutter, ring, readings on the right (STU-33)", async () => {
+  const css = await read("sound-finder/kiosk/practice-tools.css");
+  assert.match(css, /--interval-staff-gutter: calc\(var\(--pitch-staff-note-x, 200px\) \+ 3 \* var\(--pitch-staff-step-size, 10px\)\);\s*grid-template-columns: var\(--interval-staff-gutter\) minmax\(0, 1fr\) minmax\(200px, 22%\);/);
+  assert.match(css, /\.is-kiosk \.interval-glow-readings \{\s*grid-area: 1 \/ 3;/, "readings sit right of the ring");
+  assert.match(css, /\.is-kiosk \.interval-glow-stage \{ grid-area: 1 \/ 2; \}/, "the ring sits right of the gutter");
+});
