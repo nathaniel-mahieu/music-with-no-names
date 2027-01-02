@@ -1,11 +1,14 @@
 # Music With No Names — Backlog
 
-_Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on STU-5. Owner key: **Eng** = an Engineer builds it and the other Engineer reviews; **Growth** = Growth drafts; **Board** = only Nathaniel can decide or do it._
+_The Chief of Staff ranked these items on 2027-01-01 after the board answered STU-5. Kiosk test steps updated 2027-01-02. **Eng** means one Engineer builds and the other reviews. **Growth** drafts. **Board** means only Nathaniel can decide or act._
 
 ## Now
 
 1. **Kiosk hardware test on the real tablet.** — Board
    The Galaxy Tab A11+ should open only this site at boot, with no remote management or subscription. The [local Fully trial](sound-finder-tablet.md#startup-and-recovery) is for the owner to run before any purchase. Check real MIDI while charging, unplug and reconnect, offline **Refresh** and the visual demo. Restart with the piano attached and check automatic launch, Home, Recents, a real key and PIN exit.
+
+   In **Sound Finder**, open **Menu → Visuals**. Use **Staff-positioned** with all four flashes on. Play C6 and E6 together (MIDI 84 and 88). Switch **Glow flash** off while the notes are visible. The notes and their ledger lines should disappear together. Play the chord again with Glow off. Both notes should appear over their ledger lines. Restore the original settings.
+
    *All eight [kiosk checks](BRIEF.md#what-done-means) are open.* Record pass or fail for each and file an Eng issue for every failure. No device changes or purchases are approved.
 2. ~~**Make `pnpm lint` pass.**~~ — Eng — **Done 2027-01-01** in PR #4 (`573140f`). Item 4 now depends only on CI setup.
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
