@@ -1389,6 +1389,44 @@
   .handCueCore > i { color: Highlight; border-color: Highlight; background: Canvas; }
 }
 
+/* Kiosk: one Settings button holds every search and sound choice. */
+.kioskDeck { position: relative; }
+.finderSettings { position: relative; flex: none; }
+.finderSettings > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  white-space: nowrap;
+}
+.finderSettings > button[aria-expanded="true"] { border-color: var(--ear-teal); }
+.finderSettings > button > span { color: var(--ear-muted); font-size: .62em; }
+.settingsScore { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--ear-line); color: var(--ear-muted); font-size: .8rem; font-weight: 700; }
+.settingsScore > .scoreUpload { min-height: 44px; }
+.finderSettingsPanel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  gap: 14px;
+  width: min(760px, calc(100vw - 40px));
+  padding: 16px;
+  border: 1px solid rgba(196, 209, 232, .24);
+  border-radius: 14px;
+  background: rgba(10, 14, 24, .98);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .55);
+}
+.finderSettingsPanel[hidden] { display: none; }
+.finderSettingsPanel .controls { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.finderSettingsPanel select { min-height: 44px; }
+.finderSettingsPanel input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  margin-block: -6px;
+  accent-color: var(--ear-teal);
+}
+
 /* The tablet kiosk has its own navigation above the full Sound Finder. */
 @media (min-width: 640px) {
   :global([data-piano-kiosk]) .shell[data-phase] {
@@ -1405,6 +1443,12 @@
     padding: 8px 12px;
   }
   :global([data-piano-kiosk]) .commandDeck .identity { grid-row: 1 / 3; }
+  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto; }
+  :global([data-piano-kiosk]) .kioskDeck .identity { grid-row: auto; }
+  :global([data-piano-kiosk]) .kioskDeck .identity > h3 { grid-column: 1; }
+  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 2; align-items: center; }
+  :global([data-piano-kiosk]) .kioskDeck .chunkStepper { flex: none; grid-template-columns: 44px minmax(150px, 220px) 44px; }
+  :global([data-piano-kiosk]) .kioskDeck .transport > :is(button, .finderSettings > button) { min-height: 44px; }
   :global([data-piano-kiosk]) .identity p { white-space: normal; line-height: 1.35; }
   :global([data-piano-kiosk]) .identity .scoreUpload { font-size: .76rem; }
   :global([data-piano-kiosk]) .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1417,6 +1461,7 @@
   :global([data-piano-kiosk]) .transport { grid-column: 2; gap: 8px; }
   :global([data-piano-kiosk]) .chunkStepper { flex: 1; grid-template-columns: 44px minmax(0, 1fr) 44px; }
   :global([data-piano-kiosk]) .transport > button,
+  :global([data-piano-kiosk]) .finderSettings > button,
   :global([data-piano-kiosk]) .revealButton { padding-inline: 12px; font-size: .875rem; }
   :global([data-piano-kiosk]) .demoHeader { scroll-margin-top: 80px; }
   :global([data-piano-kiosk]) .statusStrip { grid-template-columns: 14px minmax(0, 1fr) auto; padding: 4px 12px; }

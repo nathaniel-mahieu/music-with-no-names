@@ -12,7 +12,7 @@ The startup URL selects the view. Rotating the tablet or changing the screen siz
 
 The kiosk opens in **Interval Glow**, which shows the spacing between notes. Switch to **Sound Finder** for ear search over a hidden score, **Immersion** for the live Resonance Sky or **Absolute Pitch** to practice identifying notes by ear. All four tabs share one MIDI connection.
 
-To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
+To keep only Sound Finder visible, open the **Sound Finder** tab and turn on the toolbar’s **Settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
 
 ## Android tablet
 
@@ -57,7 +57,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
 
 **Refresh** restarts practice from any tab, in Interval Glow, or in Sound Finder when **Sound Finder only** is on. The kiosk never schedules an automatic reload. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
 
-A fresh session starts with Orbit Study. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
+A fresh session starts with the built-in **Demo piece**, two bars at a time. Sound Finder’s own **Settings** button, next to **Reveal**, opens a panel with window length, target notes, score staff, hints, volume, tempo, chord gather and **Change score**. It is separate from the toolbar’s **Settings**. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
 
 ## Lightning iPhone alternative
 
