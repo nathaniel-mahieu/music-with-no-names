@@ -70,7 +70,13 @@ After [PR #18](https://github.com/nathaniel-mahieu/music-with-no-names/pull/18) 
 
 In **Sound Finder → Progress only**, all four cards read **Hidden** after a find and a miss. They kept that label through both **Stop** and full playback. The first chip stayed filled at 1 and 2 tries. A miss on the first try also kept the hints hidden. **Reset** restored four start prompts and 0 tries. **Play** fit its button at 320 px with MIDI connected and unavailable. See the [browser checks](BACKLOG.md#now) for the steps. The eight tablet checks remain open. [STU-333, STU-338]
 
-### Kiosk layout review of PR #21
+### Live kiosk after PR #21
+
+After [PR #21](https://github.com/nathaniel-mahieu/music-with-no-names/pull/21) [deployed to Pages](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53326907597) (`4720050`), all four tabs fit a 1280 × 800 Chromium viewport both online and after an offline reload. The Interval Glow ring measured 626 px high above all 88 keys. Both cold checks were available. The eight real-tablet checks remain open. [STU-353]
+
+On the [live kiosk](https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/) at 640 × 480, with **Sound Finder only** on after a reload, the toolbar ended at 60 px. The menu started at 61 px and the map at 66 px. With tabs visible the menu started at the toolbar’s bottom edge (113 px) and the map at 118 px. Both maps covered **Play**. At 320 × 568 and 360 × 640 both demo labels fit their buttons. Tapping “demo” in **Replay demo** restarted the demo and tapping it in **Exit demo** returned to practice. [STU-348, STU-353]
+
+#### Earlier review builds
 
 In local Chromium, [PR #21](https://github.com/nathaniel-mahieu/music-with-no-names/pull/21) at `3088599` fit Interval Glow on one 1024 × 600 screen. At 640 × 480 and 800 × 1280 the page still fit, but the ring measured 0 px high. At 640 × 480, **Play** started below the screen and **Hum** and **Connect MIDI** covered most of **Exit demo** after the last guess. Both 24-tone cold checks worked. Only the round without feedback added a history entry. These are [browser checks](BACKLOG.md#now) on a review build. [STU-340]
 
