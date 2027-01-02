@@ -1772,14 +1772,19 @@
   background: transparent;
   font-weight: 700;
 }
-@media (min-width: 640px) {
-  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+/* One row only when the widest tool set fits beside the centred Play button
+   (Practice again + Reveal + Demo + Settings). The tools column never shrinks
+   below its content, so even an odd width can drift Play off-centre but can
+   never lay a tool over it. */
+@media (min-width: 1151px) {
+  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); }
   :global([data-piano-kiosk]) .kioskDeck .identity { grid-column: 1; grid-row: 1; }
   :global([data-piano-kiosk]) .kioskDeck .kioskPlay { grid-column: 2; grid-row: 1; }
   :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 3; grid-row: 1; justify-content: end; }
 }
-@media (min-width: 640px) and (max-width: 900px) {
+@media (min-width: 640px) and (max-width: 1150px) {
   :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto; }
+  :global([data-piano-kiosk]) .kioskDeck .identity { grid-column: 1; grid-row: 1; }
   :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 2; flex-wrap: nowrap; }
   :global([data-piano-kiosk]) .kioskDeck .kioskPlay { grid-column: 1 / -1; grid-row: 2; }
   :global([data-piano-kiosk]) .kioskDeck .finderSettings { margin-inline-start: 0; }

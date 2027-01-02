@@ -946,7 +946,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
             ? "Full frame heard, including the carried or held sound. This layer has no new attack to find; replay it or choose another frame."
             : "Full rest frame heard on its written clock. There is no attack to find in this layer; replay it or choose another frame.");
         } else {
-          beginProbeSearch("Full frame finished. Your finds are kept. Continue probing, or choose Reset probes for a fresh search.");
+          beginProbeSearch(`Full frame finished. Your finds are kept. Continue probing, or choose ${kiosk ? "Reset" : "Reset probes"} for a fresh search.`);
         }
       }, Math.max(80, (Math.max(latestStop, audioStart + totalDurationMs / 1_000) - context.currentTime) * 1_000));
     } catch {
@@ -956,7 +956,7 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       if (audioMasterRef.current === master) audioMasterRef.current = null;
       beginProbeSearch("Reference playback could not start. Silent probing is ready; check audio permission if you want to listen.");
     }
-  }, [beginProbeSearch, captureProbeBoundary, clearFutureEchoes, frozen, onResumeCapture, referencePlan, referenceVolume, score, searchLandings, stopAudio, targetLandings.length, timeSpan, tooDense, twoHand, voice]);
+  }, [beginProbeSearch, captureProbeBoundary, clearFutureEchoes, frozen, kiosk, onResumeCapture, referencePlan, referenceVolume, score, searchLandings, stopAudio, targetLandings.length, timeSpan, tooDense, twoHand, voice]);
 
   const playAttackHint = useCallback(async (landing: EarSearchLanding, timelineIndex: number) => {
     if (phase === "playing" || !landing.notes.length) return;
