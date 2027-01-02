@@ -60,3 +60,9 @@ test("every kiosk tab draws the bright kiosk staff, not only Sound Finder (STU-3
   // With the layer on screen, the page staff's dim lines and font clefs step aside.
   assert.match(css, /body:has\(> \[data-kiosk-staff-layer\]\) \[data-pitch-staff\] > :is\(i, span\) \{ visibility: hidden; \}/);
 });
+
+test("the kiosk staff clears whenever the page clears its flashes: tab change, hidden trial, settings (STU-33 review)", async () => {
+  const [visuals, layer] = await Promise.all([read("PitchVisuals.tsx"), read("sound-finder/kiosk/KioskStaffLayer.tsx")]);
+  assert.match(visuals, /const clearFlashes = useCallback\(\(\) => \{[\s\S]*?clearListenersRef\.current\.forEach\(\(listener\) => listener\(\)\);\s*\}, \[\]\);/);
+  assert.match(layer, /const clear = \(\) => \{ for \(const ref of \[flashRef, ledgerRef\]\)[^\n]*animation\.cancel\(\)\); \};\s*clear\(\);\s*return subscribeClearFlashes\(clear\);/);
+});
