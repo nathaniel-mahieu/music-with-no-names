@@ -4,7 +4,7 @@ import styles from "./SoundFinderStaff.module.css";
 
 // Anchor the curls on G4 and F3. Vector clefs keep the same baseline and
 // proportions even on phones without music fonts.
-function Clefs() {
+export function StaffClefs() {
   return <g className={styles.clefs}>
     <g transform="translate(5 -4)">
       <path d="M.1-9.45 C2.4-7.1 1.38-5.1-.58-3.42 C-1.92-2.26-2.65-1.42-2.53-.18 C-2.38 1.22-1.1 2.14.16 2.05 C2.9 1.85 2.5-1.22.6-1.15 C-.63-1.1-1.02.22-.12.96 C-1.75.38-1.26-1.9.53-2.04 C3.49-2.3 3.62 2.1.21 2.34 C-1.62 2.46-3.1 1.32-3.11-.51 C-3.13-2.28-1.83-3.58-.04-5.02 C.8-5.71 1.39-6.92.77-8.02 C.04-7.88-.6-6.55-.37-5.08 L1.1 3.05 C1.65 6.17-2.32 5.92-1.97 3.89 C-1.8 2.89-.34 3.05-.37 4 C-.39 4.53-.88 4.84-1.36 4.73 C-.4 5.52 1.13 4.89.82 3.1 L-.63-5 C-.97-6.95-.63-8.68.1-9.45Z" />
@@ -54,12 +54,28 @@ function Chord({ pitches, bass }: { pitches: PlayedPitch[]; bass: boolean }) {
   </>;
 }
 
-/** Only the player's live input belongs here. Never pass a hidden target. */
-export function SoundFinderStaff({ notes }: { notes: readonly number[] }) {
-  const pitches = [...new Set(notes)].filter((note) => Number.isInteger(note) && note >= 0 && note <= 127)
+function staffPitches(notes: readonly number[]) {
+  return [...new Set(notes)].filter((note) => Number.isInteger(note) && note >= 0 && note <= 127)
     .sort((a, b) => a - b).map(playedPitch);
+}
+
+/** One chord on the grand staff, centred on x = 0, in staff-step units. */
+export function StaffChordGlyphs({ notes }: { notes: readonly number[] }) {
+  const pitches = staffPitches(notes);
   const columns = noteColumns(pitches);
   const columnGap = pitches.some((pitch) => pitch.sharp) ? 6.2 : 3.6;
+  return <>
+    {columns.map((column, index) => <g key={index} transform={`translate(${(index - (columns.length - 1) / 2) * columnGap} 0)`}>
+      <Chord pitches={column.filter(({ midi }) => midi >= MIDDLE_C_MIDI)} bass={false} />
+      <Chord pitches={column.filter(({ midi }) => midi < MIDDLE_C_MIDI)} bass />
+    </g>)}
+  </>;
+}
+
+/** Only the player's live input belongs here. Never pass a hidden target. */
+export function SoundFinderStaff({ notes }: { notes: readonly number[] }) {
+  const pitches = staffPitches(notes);
+  const columns = noteColumns(pitches);
   // A staff step is half a line spacing. Extend the viewport for ledger notes
   // without folding the pitch into a more convenient octave.
   const extent = Math.max(14, columns.length * 3);
@@ -73,14 +89,9 @@ export function SoundFinderStaff({ notes }: { notes: readonly number[] }) {
       <path d="M0-10V10 M100-10V10" />
       <path d="M50-12V12" className={styles.guide} />
     </svg>
-    <svg viewBox={`0 ${top} 10 ${height}`} preserveAspectRatio="xMinYMid meet"><Clefs /></svg>
+    <svg viewBox={`0 ${top} 10 ${height}`} preserveAspectRatio="xMinYMid meet"><StaffClefs /></svg>
     <svg viewBox={`-10 ${top} 20 ${height}`}>
-      <g key={pitches.map(({ midi }) => midi).join("-")} className={styles.attack}>
-        {columns.map((column, index) => <g key={index} transform={`translate(${(index - (columns.length - 1) / 2) * columnGap} 0)`}>
-          <Chord pitches={column.filter(({ midi }) => midi >= MIDDLE_C_MIDI)} bass={false} />
-          <Chord pitches={column.filter(({ midi }) => midi < MIDDLE_C_MIDI)} bass />
-        </g>)}
-      </g>
+      <g key={pitches.map(({ midi }) => midi).join("-")} className={styles.attack}><StaffChordGlyphs notes={notes} /></g>
     </svg>
   </svg>;
 }
