@@ -233,14 +233,21 @@ test("kiosk ledger lines draw under every note, never inside a later note's laye
   // Each note sits in its own opacity layer, so a later note's ledgers (for
   // example E6 over C6) or a note's own centre ledger (over its taper) would
   // paint over a head. The kiosk hides both and draws them in the staff layer.
-  assert.match(kiosk, /\[data-quarter-note\] > line,\s*body:has\(> \[data-kiosk-staff-layer\]\) \[data-pitch-visual="note"\] > span > i:not\(:last-of-type\) \{ display: none; \}/);
-  const flash = layer.slice(layer.indexOf("<div ref={flashRef} className={styles.flash}"));
-  assert.match(flash, /<div ref=\{ledgerRef\}>[\s\S]*?data-ledger-note=\{midi\}[\s\S]*?styles\.ledgerAtHead[\s\S]*?styles\.ledgerAtTaper/,
-    "ledgers at both the note and its taper live in the flash layer, under the notes");
-  assert.match(layer, /querySelector\(`\[data-ledger-note="\$\{note\}"\]`\)[\s\S]*?ledgers\.animate\(frames, timing\)/, "each note's ledgers share its envelope");
+  assert.match(kiosk, /body:has\(> \[data-kiosk-ledgers\]\) \[data-quarter-note\] > line,\s*body:has\(> \[data-kiosk-ledgers\]\) \[data-pitch-visual="note"\] > span > i:not\(:last-of-type\) \{ display: none; \}/);
+  assert.match(layer, /<div ref=\{ledgerRef\} className=\{styles\.ledgerLayer\} data-kiosk-ledgers=""[\s\S]*?\{ledgersVisible \? LEDGERED_NOTES\.map[\s\S]*?styles\.ledgerAtHead[\s\S]*?styles\.ledgerAtTaper/,
+    "ledgers at both the note and its taper live in their own layer, under the notes");
+  // All four Visuals combinations: the notes' own ledgers stay hidden whenever
+  // kiosk Sound Finder is open (the marker renders before any settings check),
+  // and the replacements follow the note markers, not the staff flash.
+  assert.match(layer, /if \(!mounted\) return null;[\s\S]*?if \(!visible\) return createPortal\(ledgerLayer, document\.body\);/);
+  assert.match(layer, /const ledgersVisible = staffMode && settings\.noteFlash;/);
+  assert.match(layer, /subscribeNoteFlash\(\(notes\) => \{[\s\S]*?querySelector\(`\[data-ledger-note="\$\{note\}"\]`\)[\s\S]*?ledgers\.animate\(\.\.\.kioskNoteEnvelope\(\)\)/,
+    "each note's ledgers share its envelope");
   assert.match(layerCss, /\.ledgerAtHead \{ left: var\(--pitch-staff-note-x\); \}/);
   assert.match(layerCss, /\.ledgerAtTaper \{ left: 50%; \}/);
-  assert.match(layerCss, /\.flash \{ z-index: 8; opacity: 0; \}/);
+  assert.match(layerCss, /\.ledgerLayer \{\s*position: fixed;\s*inset: 0;\s*z-index: 8;/);
+  const visuals = await readFile(new URL("../app/PitchVisuals.tsx", import.meta.url), "utf8");
+  assert.match(visuals, /if \(staffMode && current\.noteFlash\) \{[\s\S]*?noteFlashListenersRef\.current\.forEach/);
 });
 
 test("kiosk menu rows stay put until a tap lands, and the map keeps focus with Close (STU-302 review)", async () => {
@@ -253,7 +260,9 @@ test("kiosk menu rows stay put until a tap lands, and the map keeps focus with C
   const settings = hud.slice(hud.indexOf("function FinderSettings("), hud.indexOf("return <div ref={rootRef} className={styles.finderSettings}>"));
   assert.match(settings, /document\.addEventListener\("click", closeOutside\)/, "Settings collapses after the tap, not on pointerdown");
   assert.doesNotMatch(settings, /addEventListener\("pointerdown"/);
-  assert.match(visuals, /document\.addEventListener\("click", closeOutside\)/, "Visuals collapses after the tap, not on pointerdown");
+  assert.match(visuals, /if \(\(event\.type === "click"\) !== inKioskMenu\(\)\) return;/,
+    "Visuals waits for the click only inside the kiosk menu; elsewhere a press or swipe still closes it");
+  assert.match(visuals, /document\.addEventListener\("pointerdown", closeOutside\);\s*document\.addEventListener\("click", closeOutside\);/);
   assert.match(toolbar, /\[menuRef, menuButtonRef, settings\]\.some\(\(ref\) => ref\.current\?\.contains\(target\)\)/,
     "a tap on the bar (Reveal, Play) closes the menu");
   assert.match(hud, /<div className=\{cx\(styles\.stage, kiosk && styles\.kioskStage\)\} inert=\{kiosk && revealed \? true : undefined\}>/,

@@ -29,6 +29,8 @@ type PitchVisualContextValue = {
   suppressHumForReference: (durationMs: number) => void;
   /** Hear each staff flash as it starts, so a page can draw its own marks on it. */
   subscribeStaffFlash: (listener: (notes: readonly number[]) => void) => () => void;
+  /** Hear each note-marker flash as it starts (staff layout with Tapered note flash on). */
+  subscribeNoteFlash: (listener: (notes: readonly number[]) => void) => () => void;
   /** How long a played note and its staff stay on screen. A page may hold them longer. */
   setNoteHoldScale: (scale: number) => void;
 };
@@ -90,6 +92,11 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
   const midiInputRef = useRef<MidiVisualInput | null>(null);
   const suppressHumUntilRef = useRef(0);
   const staffFlashListenersRef = useRef(new Set<(notes: readonly number[]) => void>());
+  const noteFlashListenersRef = useRef(new Set<(notes: readonly number[]) => void>());
+  const subscribeNoteFlash = useCallback((listener: (notes: readonly number[]) => void) => {
+    noteFlashListenersRef.current.add(listener);
+    return () => { noteFlashListenersRef.current.delete(listener); };
+  }, []);
   const noteHoldScaleRef = useRef(1);
   const setNoteHoldScale = useCallback((scale: number) => {
     noteHoldScaleRef.current = Number.isFinite(scale) && scale > 0 ? scale : 1;
@@ -227,7 +234,10 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
         animateEdge(rim);
       });
     }
-    if (staffMode && current.noteFlash) valid.forEach((note) => animateMarker(noteRef.current?.children.item(note)));
+    if (staffMode && current.noteFlash) {
+      valid.forEach((note) => animateMarker(noteRef.current?.children.item(note)));
+      noteFlashListenersRef.current.forEach((listener) => listener([...valid]));
+    }
     if (staffMode && current.staffFlash) {
       animate(foregroundStaffRef.current, .62, .42);
       staffFlashListenersRef.current.forEach((listener) => listener([...valid]));
@@ -269,7 +279,7 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     midiCleanupRef.current = () => input.removeEventListener?.("midimessage", onMessage);
   }, [flashNotes]);
 
-  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, setNoteHoldScale }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, setNoteHoldScale]);
+  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, subscribeNoteFlash, setNoteHoldScale }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, subscribeNoteFlash, setNoteHoldScale]);
   const staffFlashVisible = settings.mode === "staff" && settings.staffFlash;
   return <PitchVisualContext.Provider value={value}>
     <SiteHumMonitor isTrainerReferencePlaying={isTrainerReferencePlaying} onListeningChange={setHumListening}>

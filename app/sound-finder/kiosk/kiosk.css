@@ -160,11 +160,11 @@ body:has(> [data-kiosk-staff-layer]) { --pitch-staff-note-x: calc(clamp(8px, 3.4
    stem on the head's edge. Ledger lines move to the kiosk staff layer, under
    every note, so one note's ledger never crosses another note's head or
    tapered note. */
-body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > ellipse { rx: 1.32px; ry: .94px; transform: rotate(-20deg); }
-body:has(> [data-kiosk-staff-layer]) [data-quarter-note][data-stem="up"] > path { d: path("M1.24 -.3V-7"); }
-body:has(> [data-kiosk-staff-layer]) [data-quarter-note][data-stem="down"] > path { d: path("M-1.24 .3V7"); }
-body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > line,
-body:has(> [data-kiosk-staff-layer]) [data-pitch-visual="note"] > span > i:not(:last-of-type) { display: none; }
+body:has(> [data-kiosk-ledgers]) [data-quarter-note] > ellipse { rx: 1.32px; ry: .94px; transform: rotate(-20deg); }
+body:has(> [data-kiosk-ledgers]) [data-quarter-note][data-stem="up"] > path { d: path("M1.24 -.3V-7"); }
+body:has(> [data-kiosk-ledgers]) [data-quarter-note][data-stem="down"] > path { d: path("M-1.24 .3V7"); }
+body:has(> [data-kiosk-ledgers]) [data-quarter-note] > line,
+body:has(> [data-kiosk-ledgers]) [data-pitch-visual="note"] > span > i:not(:last-of-type) { display: none; }
 
 /* Colour over Sound Finder: edge bands and a pitch wash 1.75 times the area
    STU-298 left (edges 7% → 12.25% wide, 10% → 17.5% tall; wash 3.5 → 6.125

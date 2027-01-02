@@ -64,7 +64,7 @@ test("fresh marker attacks cancel old fades before restarting at full opacity", 
 
 test("quarter notes and tapered spikes share the dedicated per-pitch marker animation", async () => {
   const source = await readSource("../app/PitchVisuals.tsx");
-  assert.match(source, /if \(staffMode && current.noteFlash\) valid.forEach\(\(note\) => animateMarker\(noteRef.current\?\.children.item\(note\)\)\)/);
+  assert.match(source, /if \(staffMode && current.noteFlash\) \{\s*valid.forEach\(\(note\) => animateMarker\(noteRef.current\?\.children.item\(note\)\)\);/);
   assert.doesNotMatch(source, /animate\(noteRef.current\?\.children.item\(note\),\s*\.86,\s*\.65\)/,
     "the old translucent marker envelope must not return");
   const layer = source.match(/<div ref=\{noteRef\}[\s\S]*?<\/div>/)?.[0] ?? "";

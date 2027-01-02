@@ -32,6 +32,16 @@
 /* Ledger lines: at the played note (page note x) and under its tapered note
    (centre), as wide and thick as the note's own ledgers were. Hidden until
    their note plays. */
+/* Own layer, after the colour wash (z-index 8, later in the page) and under
+   the notes (9), in the staff's colour. */
+.ledgerLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+  pointer-events: none;
+  color: #f1f3f6;
+}
 .ledgers { position: absolute; inset: 0; opacity: 0; }
 .ledgerAtHead,
 .ledgerAtTaper {
@@ -66,5 +76,5 @@
 }
 
 @media (forced-colors: active) {
-  .baseline, .flash { display: none; }
+  .baseline, .flash, .ledgerLayer { display: none; }
 }
