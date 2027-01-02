@@ -149,6 +149,7 @@ import { PianoSightReadingHud } from "@/app/PianoSightReadingHud";
 import { PianoEchoKeyHud } from "@/app/PianoEchoKeyHud";
 import { PianoScoreFlowHud } from "@/app/PianoScoreFlowHud";
 import { KioskToolbar, KIOSK_TOOLS, readKioskFinderOnly } from "./sound-finder/kiosk/KioskToolbar";
+import { KioskStaffLayer } from "./sound-finder/kiosk/KioskStaffLayer";
 import { PianoEarSearchHud } from "@/app/PianoEarSearchHud";
 import { PianoAbsolutePitchHud } from "@/app/PianoAbsolutePitchHud";
 import { PianoAnchorDrillHud } from "@/app/PianoAnchorDrillHud";
@@ -5998,6 +5999,10 @@ export function PianoLab({ kiosk = false }: { kiosk?: boolean } = {}) {
         onPitchAttack={showPitchAttacks}
       /> : null}
 
+      {/* Sound Finder mounts the bright kiosk staff itself (with its found
+          chords). Every other kiosk tab gets the same lines and clefs, so the
+          staff is as bright as the notes wherever the kiosk is. */}
+      {kiosk && !isEarSearchFocus ? <KioskStaffLayer slots={[]} showFound={false} /> : null}
       {kiosk || isEarSearchFocus ? <PianoEarSearchHud
         key={kiosk ? "kiosk" : focusLens}
         kiosk={kiosk}

@@ -28,7 +28,7 @@ export type FoundStaffSlot = { id: string; notes: readonly number[] | null };
  * the same envelope as each played note's marker, so they flash together.
  */
 export function KioskStaffLayer({ slots, showFound, hidden = false }: { slots: readonly FoundStaffSlot[]; showFound: boolean; hidden?: boolean }) {
-  const { settings, subscribeStaffFlash, subscribeNoteFlash, setNoteHoldScale } = usePitchVisuals();
+  const { settings, subscribeStaffFlash, subscribeNoteFlash, subscribeClearFlashes, setNoteHoldScale } = usePitchVisuals();
   const flashRef = useRef<HTMLDivElement | null>(null);
   const ledgerRef = useRef<HTMLDivElement | null>(null);
   // The portal needs document.body, so it only renders after hydration.
@@ -44,11 +44,14 @@ export function KioskStaffLayer({ slots, showFound, hidden = false }: { slots: r
     return () => setNoteHoldScale(1);
   }, [setNoteHoldScale]);
 
-  // A Visuals change clears the page's flashes mid-note; clear ours with them,
-  // so no ledger or staff flash outlives its note.
+  // Whenever the page clears its flashes mid-note (a tab change, a hidden
+  // trial, a Visuals change), clear ours with them, so no ledger or staff
+  // flash outlives its note.
   useEffect(() => {
-    for (const ref of [flashRef, ledgerRef]) ref.current?.getAnimations?.({ subtree: true }).forEach((animation) => animation.cancel());
-  }, [settings]);
+    const clear = () => { for (const ref of [flashRef, ledgerRef]) ref.current?.getAnimations?.({ subtree: true }).forEach((animation) => animation.cancel()); };
+    clear();
+    return subscribeClearFlashes(clear);
+  }, [settings, subscribeClearFlashes]);
 
   useEffect(() => {
     if (!visible) return;
