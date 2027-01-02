@@ -5972,6 +5972,7 @@ export function PianoLab({ kiosk = false }: { kiosk?: boolean } = {}) {
         soundModelId={soundModelId}
         onSoundModelChange={setSoundModelId}
         showConventions={showConventions}
+        kiosk={kiosk}
       /> : null}
 
       {focusLens === "echo-key" ? <PianoEchoKeyHud

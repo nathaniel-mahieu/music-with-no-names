@@ -300,3 +300,6 @@
     transform: none;
   }
 }
+
+/* Kiosk: the tab names the tool, so the exercise row leads. */
+:global([data-piano-kiosk]) .modes { padding-top: 16px; }

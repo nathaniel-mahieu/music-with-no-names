@@ -156,17 +156,15 @@ test("kiosk Sound Finder keeps every setting in one closed Settings panel and hi
   assert.match(source, /compact && builtInScore \? "Demo piece"/, "kiosk and phone call the built-in score Demo piece");
 });
 
-test("kiosk Sound Finder: one slim bar with Play phrase to find, Reveal, MIDI and a menu; bars picked from the rail", async () => {
+test("kiosk Sound Finder: tool tabs, Reveal, Hum, MIDI and a menu in one bar; Play phrase to find heads the rail (STU-332)", async () => {
   const source = await readHud();
   const toolbar = await readFile(new URL("../app/sound-finder/kiosk/KioskToolbar.tsx", import.meta.url), "utf8");
-  const bar = source.slice(source.indexOf("<KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>\n        <div className={styles.identity}>"), source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"));
-  assert.match(bar, /<div className=\{styles\.identity\}><h3 id="ear-search-title"/, "the bar's heading is the music's title only");
-  assert.match(bar, /<div className=\{styles\.kioskPlay\}>[\s\S]*?<span className=\{styles\.playLabel\}>Play<span className=\{styles\.playRest\}> phrase to find<\/span><\/span><\/button>[\s\S]*?\{revealButton\}/,
-    "the bar holds the main action and Reveal");
-  assert.doesNotMatch(bar, /demoButton|FinderSettings|resetSearch|frameStepper/, "everything else is in the menu");
+  const bar = source.slice(source.indexOf("<KioskSlot slot={KIOSK_BAR_SLOT}><div className={cx(styles.kioskBar, styles.kioskBarReveal)}>"), source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"));
+  assert.match(bar, /<div className=\{cx\(styles\.kioskBar, styles\.kioskBarReveal\)\}>\{revealButton\}<\/div><\/KioskSlot>/, "the tool's part of the bar is Reveal alone");
+  assert.doesNotMatch(bar, /listenButton|ear-search-title|demoButton|FinderSettings|resetSearch|frameStepper/, "Play and the title moved to the rail; the rest is in the menu");
   const menu = source.slice(source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"), source.indexOf("</KioskSlot>", source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>")));
   assert.match(menu, /resetSearch[\s\S]*?\{demoButton\}[\s\S]*?<FinderSettings>/, "Reset, Demo and Settings move to the menu");
-  // The toolbar keeps Hum, MIDI status and the menu button; the tool tabs,
+  // The bar holds the four tool tabs, Hum, MIDI status and the menu button;
   // Visuals, Kiosk settings and Refresh live in the slide-out panel.
   const menuPanel = toolbar.slice(toolbar.indexOf('<aside ref={menuRef} id="kiosk-menu"'), toolbar.indexOf("</aside>"));
   const barPart = toolbar.slice(toolbar.indexOf('<header className="kiosk-toolbar">'), toolbar.indexOf('<aside ref={menuRef}'));
@@ -174,16 +172,21 @@ test("kiosk Sound Finder: one slim bar with Play phrase to find, Reveal, MIDI an
   assert.match(barPart, /<div className="kiosk-hum"><HumMonitorToggle \/><\/div>\s*<button type="button" className="kiosk-midi"/, "Hum sits in the bar, beside MIDI");
   assert.doesNotMatch(menuPanel, /<HumMonitorToggle \/>/, "Hum is no longer in the slide-out");
   assert.match(barPart, /aria-label="Menu" aria-expanded=\{menuOpen\} aria-controls="kiosk-menu"/);
-  for (const part of [/<nav aria-label="Practice tools">/, /<PitchVisualSettingsMenu \/>/, /Kiosk settings/, /Refresh/]) {
+  assert.match(barPart, /\{finderOnly \? null : <nav className="kiosk-tabs" aria-label="Practice tools">/, "the four tools are tabs in the bar, hidden with Sound Finder only on");
+  assert.doesNotMatch(menuPanel, /Practice tools/, "the tools are no longer in the menu");
+  for (const part of [/<PitchVisualSettingsMenu \/>/, /Kiosk settings/, /Refresh/]) {
     assert.match(menuPanel, part);
     assert.doesNotMatch(barPart, part);
   }
-  const rail = source.slice(source.indexOf("const songRail ="), source.indexOf("const kioskStatus ="));
+  const rail = source.slice(source.indexOf("const kioskPlayButton ="), source.indexOf("const kioskStatus ="));
+  assert.match(rail, /<aside className=\{styles\.songRail\} aria-label="Song progress">\s*\{isDemo \? null : <div className=\{styles\.kioskPlay\}>\{kioskPlayButton\}<\/div>\}/,
+    "Play phrase to find is the first thing in the rail");
+  assert.match(rail, /<span className=\{styles\.playLabel\}>Play<span className=\{styles\.playRest\}> phrase to find<\/span><\/span><\/button>/);
   assert.doesNotMatch(rail, /demoButton/, "the song rail's bottom strip no longer holds the demo");
   assert.match(rail, /const canJump = start >= 0 && start !== safeChunkIndex && !isDemo;/,
     "every bar but the current start is a tap target, inside or outside the box");
   assert.match(rail, /onClick=\{\(\) => chooseChunk\(start\)\}/);
-  assert.match(rail, /<span>Song<\/span>\{isDemo \? null : framePicker\}/, "a compact dropdown stays as a fallback, with no label or found counter");
+  assert.match(rail, /\{isDemo \? <span>Song<\/span> : <h3 id="ear-search-title"[^>]*>\{scoreTitle\}<\/h3>\}\{isDemo \? null : framePicker\}/, "the music's title heads the bars, with a compact dropdown as a fallback");
 });
 
 test("kiosk exact map: Reveal turns into Close in the same place, with no explanatory text", async () => {

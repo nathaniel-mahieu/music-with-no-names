@@ -1596,6 +1596,12 @@
 }
 .songHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-inline: 4px; }
 .songHead span { color: var(--ear-muted); font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.songHead h3 { min-width: 0; margin: 0; overflow: hidden; color: var(--ear-ink); font-size: 1rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+/* Play phrase to find heads the rail, full width. */
+.songRail > .kioskPlay { display: grid; justify-content: stretch; }
+.songRail > .kioskPlay > button { justify-content: center; width: 100%; min-height: 52px; padding-inline: 12px; border: 1px solid; border-radius: 10px; color: var(--ear-ink); cursor: pointer; }
+.songRail > .kioskPlay > button:disabled { opacity: .56; cursor: default; }
+.songRail > .kioskPlay > button:focus-visible { outline: 2px solid var(--ear-gold); outline-offset: 2px; }
 .songBars {
   flex: 1;
   display: grid;
@@ -1765,6 +1771,7 @@
 .kioskBar .identity { grid-column: 1; }
 .kioskBar .identity h3 { margin: 0; font-size: 1.05rem; }
 .kioskBar .kioskPlay { grid-column: 2; }
+.kioskBar.kioskBarReveal { display: flex; justify-content: flex-end; }
 .kioskBar > .revealButton { grid-column: 3; justify-self: end; width: auto; min-height: 46px; padding-inline: 18px; font-weight: 700; }
 .kioskPlay { display: flex; justify-content: center; gap: 8px; }
 .kioskPlay > button {

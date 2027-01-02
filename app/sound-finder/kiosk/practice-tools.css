@@ -1,26 +1,18 @@
 /* Leave the instruments' drawing coordinates and animation layers intact. */
-[data-piano-kiosk] .piano-immersion :is(button, select, input),
-[data-piano-kiosk] .interval-glow-reading-key select {
+[data-piano-kiosk] .piano-immersion :is(button, select, input) {
   min-height: 46px;
   touch-action: manipulation;
 }
 
-[data-piano-kiosk] .piano-immersion-meter-controls :is(input, select, button),
-[data-piano-kiosk] .interval-glow-reading-key select {
+[data-piano-kiosk] .piano-immersion-meter-controls :is(input, select, button) {
   max-width: 100%;
   font-size: .85rem;
 }
 
 [data-piano-kiosk] .piano-immersion-cue,
-[data-piano-kiosk] .piano-immersion-reference-body,
-[data-piano-kiosk] .interval-glow-reading-key > label {
+[data-piano-kiosk] .piano-immersion-reference-body {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-[data-piano-kiosk] .interval-glow-reading-key {
-  flex-basis: auto;
-  gap: 10px;
 }
 
 @media (min-width: 901px) {
@@ -30,39 +22,80 @@
   }
 }
 
-@media (min-width: 901px) and (orientation: landscape) {
-  /* Keep the complete interval ring beside its settings, with all 88 keys below. */
-  [data-piano-kiosk] .piano-interval-glow {
-    display: grid;
-    grid-template-columns: minmax(310px, 34%) minmax(0, 1fr);
-    align-items: center;
-  }
+/* Interval Glow on the tablet: one screen, no scrolling. The ring fills the
+   space the bar leaves, three short readings sit beside it and all 88 keys
+   run along the bottom. The panel stays clear so the page staff shows
+   through and a flashed note always sits on its staff line. */
+[data-piano-kiosk] .piano-interval-glow.is-kiosk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  /* 61 px bar with its border, 8 px page padding below. */
+  height: calc(100dvh - 69px);
+  background: transparent;
+}
+[data-piano-kiosk] .is-kiosk .interval-glow-stage {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+}
+/* The ring scales to the row's height, centred, never past the keyboard. */
+[data-piano-kiosk] .is-kiosk .interval-glow-stage > svg { position: absolute; inset: 6px 0; width: 100%; height: calc(100% - 12px); }
+[data-piano-kiosk] .is-kiosk .interval-glow-readings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: transparent;
+  border: 0;
+}
+[data-piano-kiosk] .is-kiosk .interval-glow-readings article { padding: 10px 14px; border-right: 0; }
+[data-piano-kiosk] .is-kiosk .interval-glow-readings article > span { font-size: .78rem; }
+[data-piano-kiosk] .is-kiosk .interval-glow-readings article > strong { margin: 4px 0 0; font-size: clamp(1rem, 1.5vw, 1.25rem); line-height: 1.25; }
+[data-piano-kiosk] .is-kiosk .interval-keyboard-horizon {
+  grid-template-columns: minmax(190px, .3fr) minmax(0, 1.7fr);
+  gap: 16px;
+  padding: 8px 16px 10px;
+  background: transparent;
+  border-bottom: 0;
+  border-top: 1px solid rgba(225, 231, 246, .1);
+}
+[data-piano-kiosk] .is-kiosk .interval-keyboard-horizon > div > span { font-size: .78rem; }
+[data-piano-kiosk] .is-kiosk .interval-keyboard-horizon > div > strong { font-size: .95rem; }
+[data-piano-kiosk] .is-kiosk .interval-keyboard-horizon svg { max-height: 74px; }
 
-  [data-piano-kiosk] .piano-interval-glow-intro {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 16px 20px;
-    gap: 14px;
-    border-bottom: 0;
+@media (min-width: 701px) and (orientation: landscape) {
+  [data-piano-kiosk] .piano-interval-glow.is-kiosk {
+    grid-template-columns: minmax(220px, 24%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
   }
-
-  [data-piano-kiosk] .piano-interval-glow-intro h3 {
-    font-size: clamp(1.4rem, 2.4vw, 2rem);
-    line-height: 1.12;
+  [data-piano-kiosk] .is-kiosk .interval-glow-stage { grid-area: 1 / 2; }
+  [data-piano-kiosk] .is-kiosk .interval-glow-readings {
+    grid-area: 1 / 1;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: 10px;
   }
-
-  [data-piano-kiosk] .interval-glow-stage { grid-area: 1 / 2; }
-  [data-piano-kiosk] .interval-glow-stage > svg { max-height: max(360px, 100dvh - 205px); }
-  [data-piano-kiosk] .piano-interval-glow > :is(.interval-keyboard-horizon, .interval-glow-readings, .interval-glow-boundary) {
-    grid-column: 1 / -1;
+  [data-piano-kiosk] .is-kiosk .interval-glow-readings article {
+    padding: 14px 16px;
+    background: rgb(5 7 12 / .55);
+    border: 1px solid rgba(225, 231, 246, .1);
+    border-radius: 12px;
   }
+  [data-piano-kiosk] .is-kiosk .interval-keyboard-horizon { grid-column: 1 / -1; }
 }
 
-@media (min-width: 701px) and (max-width: 900px) and (orientation: portrait) {
-  [data-piano-kiosk] .interval-glow-reading-key {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* The bloom model, moved to the kiosk menu. */
+.kiosk-menu .interval-glow-sound-model { display: grid; gap: 6px; font-size: .9rem; }
+.kiosk-menu .interval-glow-sound-model > span { color: #aebacb; font-size: .8rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.kiosk-menu .interval-glow-sound-model select {
+  min-height: 48px;
+  padding: 0 12px;
+  color: #d7dfea;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.kiosk-menu .interval-glow-sound-model small { color: #aebacb; font-size: .8rem; }
 
+@media (min-width: 701px) and (max-width: 900px) and (orientation: portrait) {
   [data-piano-kiosk] .piano-immersion-sky > svg {
     height: min(82vw, 55dvh);
   }

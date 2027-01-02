@@ -24,9 +24,12 @@ import { PIANO_SOUND_MODELS, isPianoSoundModelId, type PianoSoundModelId } from 
 import { PitchAnchorReading } from "./PitchAnchorReading";
 import styles from "./PianoAbsolutePitchHud.module.css";
 
-type Mode = "cold" | "practice" | "explore" | "anchor";
+type Mode = "cold" | "cold-feedback" | "practice" | "explore" | "anchor";
+/** Both cold checks play the same 24 tones. Only the one without feedback is
+    a baseline, so only its results join the history on this device. */
+type ColdMode = "cold" | "cold-feedback";
 type Round = {
-  mode: "cold" | "practice";
+  mode: ColdMode | "practice";
   trials: AbsolutePitchTrial[];
   answers: AbsolutePitchAnswer[];
   targets: number[];
@@ -46,7 +49,8 @@ type PianoAbsolutePitchHudProps = {
 };
 
 const MODES: { id: Mode; label: string }[] = [
-  { id: "cold", label: "Cold check" },
+  { id: "cold", label: "Cold check · no feedback" },
+  { id: "cold-feedback", label: "Cold check · feedback" },
   { id: "practice", label: "Recall practice" },
   { id: "explore", label: "Color wheel" },
   { id: "anchor", label: "Hum an anchor" },
@@ -122,14 +126,18 @@ function PitchSwatch({ midi }: { midi: number }) {
   return <i className={styles.swatch} style={{ backgroundColor: color }} aria-hidden="true" />;
 }
 
-function ColdResults({ record }: { record: ColdRecord }) {
+function isColdMode(mode: Mode | Round["mode"]): mode is ColdMode {
+  return mode === "cold" || mode === "cold-feedback";
+}
+
+function ColdResults({ record, feedback }: { record: ColdRecord; feedback: boolean }) {
   const rows = [
     { label: "All 24 tones", value: record.overall },
     { label: "Practice sound · octaves 3–5", value: record.familiar },
     { label: "Transfer sound · octaves 2 and 6", value: record.transfer },
   ];
   return <table className={styles.results}>
-    <caption>Cold check results</caption>
+    <caption>{feedback ? "Cold check with feedback: results" : "Cold check results"}</caption>
     <thead><tr><th scope="col">Tones</th><th scope="col">Correct</th><th scope="col">Median correct response</th></tr></thead>
     <tbody>{rows.map(({ label, value }) => <tr key={label}>
       <th scope="row">{label}</th><td>{scoreLine(value)}</td><td>{timingLine(value)}</td>
@@ -191,7 +199,8 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
   const practiceTargets = absolutePitchPracticeTargets(anchor, practiceLevel);
   const practiceNames = practiceTargets.map((pitchClass) => PITCH_CLASS_COLORS[pitchClass].note).join(", ");
   const current = round?.trials[round.answers.length];
-  const latestPracticeAnswer = round?.mode === "practice" ? round.answers.at(-1) : undefined;
+  // Recall practice and the cold check with feedback name each tone after the answer.
+  const latestPracticeAnswer = round?.mode === "practice" || round?.mode === "cold-feedback" ? round.answers.at(-1) : undefined;
   const practiceResult = round?.mode === "practice" && !current ? summarizeAbsolutePitchAnswers(round.answers, round.targets) : null;
   const practicePassed = round?.mode === "practice" && practiceResult != null && absolutePitchPracticePassed(round.answers, round.targets);
   const practiceAdvanced = practicePassed && round.targets.length < 12;
@@ -242,7 +251,7 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
         targets: practiceTargets,
       }
       : {
-        mode: "cold" as const,
+        mode: mode === "cold-feedback" ? "cold-feedback" as const : "cold" as const,
         trials: createAbsolutePitchColdCheck(),
         answers: [],
         targets: ABSOLUTE_PITCH_CLASSES,
@@ -266,10 +275,10 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
     setRound({ ...round, answers });
     playButton.current?.focus();
     if (answers.length !== round.trials.length) return;
-    if (round.mode === "cold") {
+    if (isColdMode(round.mode)) {
       const result = recordColdRound(answers);
       setColdResult(result);
-      writeStorage(HISTORY_KEY, [result, ...history].slice(0, 8));
+      if (round.mode === "cold") writeStorage(HISTORY_KEY, [result, ...history].slice(0, 8));
     } else if (round.targets.length < 12 && absolutePitchPracticePassed(answers, round.targets)) {
       const nextLevel = round.targets.length + 1;
       setSessionLevels({ ...sessionLevels, [anchor]: nextLevel });
@@ -299,21 +308,23 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
   const headerHistory = coldResult ? history.filter((entry) => entry?.timestamp !== coldResult.timestamp) : history;
 
   return <section className={styles.shell} aria-labelledby="piano-absolute-pitch-title">
-    <header className={styles.header}>
+    {/* In the kiosk the tab already names the tool. */}
+    {kiosk ? <h3 className="sr-only" id="piano-absolute-pitch-title">Absolute pitch</h3> : <header className={styles.header}>
       <span>Pitch memory</span>
       <h3 id="piano-absolute-pitch-title">Absolute pitch</h3>
       <p>Hear a tone, name its pitch class, and see what you can recall before the next warm-up.</p>
-    </header>
+    </header>}
 
     <div className={styles.modes} role="group" aria-label="Absolute pitch exercises">
       {MODES.map(({ id, label }) => <button key={id} type="button" aria-pressed={id === mode}
         onClick={() => selectMode(id)}>{label}</button>)}
     </div>
 
-    {mode === "cold" || mode === "practice" ? <div className={styles.stage}>
-      <section className={styles.instructions} aria-label={mode === "cold" ? "Cold check setup" : "Recall practice setup"}>
-        <h4>{mode === "cold" ? "Listen before you warm up" : "Learn a note by ear"}</h4>
-        {mode === "cold" ? <p>Identify 24 tones across two sounds. You hear each tone once, with no color or answer feedback. Try the check before playing anything today.</p> : <>
+    {isColdMode(mode) || mode === "practice" ? <div className={styles.stage}>
+      <section className={styles.instructions} aria-label={mode === "cold" ? "Cold check setup" : mode === "cold-feedback" ? "Cold check with feedback setup" : "Recall practice setup"}>
+        <h4>{mode === "cold" ? "Listen before you warm up" : mode === "cold-feedback" ? "Check, then see each answer" : "Learn a note by ear"}</h4>
+        {mode === "cold" ? <p>Name 24 tones, each heard once. No color and no answers until the end.</p>
+          : mode === "cold-feedback" ? <p>The same 24 tones. After each answer you see the note and its color. These rounds stay out of your cold check history.</p> : <>
           <p>Practice {practiceNames} across octaves 3–5. Nearby pitches sharpen the distinction. Get at least 80% and recognize each target to add another note.</p>
           {targetSelect}
           <button type="button" disabled={!canSelectTarget} onClick={() => {
@@ -329,10 +340,10 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
         </div> : null}
       </section>
 
-      <section className={styles.round} aria-label={mode === "cold" ? "Cold check tones" : "Practice tones"}>
+      <section className={styles.round} aria-label={isColdMode(mode) ? "Cold check tones" : "Practice tones"}>
         <div className={styles.roundControls}>
           <button ref={playButton} type="button" className={styles.primary} aria-disabled={playing || choosing} onClick={() => void playTrial()}>
-            {playing ? "Starting audio…" : choosing ? "Choose the note below" : current ? "Play next tone" : mode === "cold" ? "Start cold check" : "Start practice"}
+            {playing ? "Starting audio…" : choosing ? "Choose the note below" : current ? "Play next tone" : isColdMode(mode) ? "Start cold check" : "Start practice"}
           </button>
           {current ? <button type="button" onClick={clearRound}>End round</button> : null}
         </div>
@@ -348,14 +359,14 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
 
         {latestPracticeAnswer && !choosing && !playing ? <p className={styles.reveal} role="status">
           <PitchSwatch midi={latestPracticeAnswer.trial.midi} />
-          <span><strong>{absolutePitchAnswerCorrect(latestPracticeAnswer, round?.targets) ? "Correct" : "You heard"} · {conventionalPitchName(latestPracticeAnswer.trial.midi)}</strong>
+          <span><strong>{absolutePitchAnswerCorrect(latestPracticeAnswer, round?.targets) ? "Correct" : "You heard"} · {conventionalPitchName(latestPracticeAnswer.trial.midi)}{round?.mode === "cold-feedback" && !absolutePitchAnswerCorrect(latestPracticeAnswer, round.targets) ? ` · you chose ${latestPracticeAnswer.guess == null ? "Skip" : PITCH_CLASS_COLORS[latestPracticeAnswer.guess].note}` : ""}</strong>
             <small>{getPitchClassColor(latestPracticeAnswer.trial.midi).name} · {getPitchClassColor(latestPracticeAnswer.trial.midi).association}</small></span>
         </p> : null}
         {practiceResult ? <p className={styles.outcome} role="status">
           <strong>{scoreLine(practiceResult)} correct</strong>
           <span>{practiceAdvanced ? `Next round adds a note. Targets: ${practiceNames}.` : practicePassed ? "You met the goal for all twelve pitch classes." : "The next round keeps the same targets."}</span>
         </p> : null}
-        {coldResult ? <ColdResults record={coldResult} /> : null}
+        {coldResult ? <ColdResults record={coldResult} feedback={round?.mode === "cold-feedback"} /> : null}
       </section>
     </div> : null}
 

@@ -18,6 +18,10 @@ type ToolbarProps = {
   children: ReactNode;
 };
 const ONLY_FINDER = "music-with-no-names:kiosk:finder-only";
+/** Tabs run in the order the kiosk opens them: Interval Glow first. */
+const TAB_ORDER: Tool[] = ["interval-glow", "ear-search", "immersion", "absolute-pitch"];
+/** Labels for a narrow bar, where the four full names would crowd Hum and MIDI. */
+const SHORT_LABELS: Record<Tool, string> = { "interval-glow": "Glow", "ear-search": "Finder", immersion: "Sky", "absolute-pitch": "Pitch" };
 
 /** The slim bar's middle and the menu panel: a tool can place its own controls in either. */
 export const KIOSK_BAR_SLOT = "kiosk-bar-slot";
@@ -101,13 +105,17 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
     : midi.phase === "ready-no-device" ? "No MIDI input found. Check the USB data cable and instrument power."
     : connected ? "Your instrument supplies the sound. MIDI supplies note and pedal data." : midi.status;
   const openSettings = () => { setMenuOpen(false); settings.current?.showModal(); };
-  const activeLabel = tools.find(({ id }) => id === active)?.label ?? "";
   return <header className="kiosk-toolbar">
     <h1 className="sr-only" id="piano-workspace-title">Piano practice</h1>
-    {/* One slim bar: the active tool's main controls, Hum, MIDI and the menu. */}
-    <div id={KIOSK_BAR_SLOT} className="kiosk-bar-slot" data-tool={active}>
-      {active === "ear-search" ? null : <strong className="kiosk-bar-title">{activeLabel}</strong>}
-    </div>
+    {/* One slim bar: the four tools as tabs, the active tool's main controls,
+        Hum, MIDI and the menu. With Sound Finder only on, the tabs step aside. */}
+    {finderOnly ? null : <nav className="kiosk-tabs" aria-label="Practice tools">
+      {TAB_ORDER.map((id) => tools.find((tool) => tool.id === id)).map((tool) => tool && <button
+        key={tool.id} type="button" aria-label={tool.label} aria-current={tool.id === active ? "page" : undefined}
+        onClick={() => { if (tool.id !== active) onSelect(tool.id); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }}
+      ><span className="kiosk-tab-long">{tool.label}</span><span className="kiosk-tab-short">{SHORT_LABELS[tool.id]}</span></button>)}
+    </nav>}
+    <div id={KIOSK_BAR_SLOT} className="kiosk-bar-slot" data-tool={active} />
     {/* Hum sits beside MIDI, so it can be turned on and off in one tap. */}
     <div className="kiosk-hum"><HumMonitorToggle /></div>
     <button type="button" className="kiosk-midi" data-connected={connected && !paused}
@@ -122,12 +130,6 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
     </button>
     <aside ref={menuRef} id="kiosk-menu" className="kiosk-menu" aria-label="Menu" hidden={!menuOpen}>
       <div id={KIOSK_MENU_SLOT} className="kiosk-menu-slot" />
-      <nav aria-label="Practice tools">
-        {tools.map(({ id, label }) => (!finderOnly || id === "ear-search") && <button
-          key={id} type="button" aria-current={id === active ? "page" : undefined} {...KIOSK_MENU_CLOSE}
-          onClick={() => { if (id !== active) onSelect(id); window.scrollTo({ top: 0, behavior: "instant" }); }}
-        >{label}</button>)}
-      </nav>
       <div className="kiosk-actions">
         <PitchVisualSettingsMenu />
         <button type="button" aria-haspopup="dialog" onClick={openSettings}>
