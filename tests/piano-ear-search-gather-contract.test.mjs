@@ -280,7 +280,8 @@ test("kiosk menu rows stay put until a tap lands, and the map keeps focus with C
 
 test("a Visuals change clears the kiosk ledger and staff flashes with the page's (STU-302 follow-up)", async () => {
   const layer = await readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8");
-  assert.match(layer, /for \(const ref of \[flashRef, ledgerRef\]\) ref\.current\?\.getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation\.cancel\(\)\);\s*\}, \[settings\]\);/);
+  // Cleared on every Visuals change, and on every page clear (STU-33 review).
+  assert.match(layer, /for \(const ref of \[flashRef, ledgerRef\]\) ref\.current\?\.getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation\.cancel\(\)\); \};\s*clear\(\);\s*return subscribeClearFlashes\(clear\);\s*\}, \[settings, subscribeClearFlashes\]\);/);
 });
 
 test("STU-321 review fixes: arrow pivot, compact Play, Sound scoped to kiosk and phone, Progress only first screen", async () => {
