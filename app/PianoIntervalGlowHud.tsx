@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { KIOSK_MENU_SLOT, KioskSlot } from "./sound-finder/kiosk/KioskToolbar";
 import {
   chordSpacingProfile,
   exactIntervalCopy,
@@ -42,6 +43,8 @@ type PianoIntervalGlowHudProps = {
   soundModelId: PianoSoundModelId;
   onSoundModelChange: (id: PianoSoundModelId) => void;
   showConventions: boolean;
+  /** Tablet kiosk: one screen, short labels, the bloom model in the menu. */
+  kiosk?: boolean;
 };
 
 const RING_STEPS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -129,6 +132,7 @@ export function PianoIntervalGlowHud({
   soundModelId,
   onSoundModelChange,
   showConventions,
+  kiosk = false,
 }: PianoIntervalGlowHudProps) {
   const timeline = useMemo(
     () => intervalTimeline(events, chordWindowMs, 24),
@@ -219,9 +223,24 @@ export function PianoIntervalGlowHud({
     .map((pair) => `${pair.exactSemitones} st ${togetherIntervalFeeling(pair.exactSemitones).phrase.split(" · ")[0]}`)
     .join(" · ");
 
+  const soundModelSelect = <label htmlFor="interval-glow-sound-model" className="interval-glow-sound-model">
+    <span>Together bloom model</span>
+    <select
+      id="interval-glow-sound-model"
+      value={soundModelId}
+      onChange={(event) => onSoundModelChange(event.target.value as PianoSoundModelId)}
+    >
+      {PIANO_SOUND_MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
+    </select>
+    <small>Changes the modeled bloom—not your MIDI or audio.</small>
+  </label>;
+
   return (
-    <section className="piano-interval-glow" aria-labelledby="piano-interval-glow-title">
-      <header className="piano-interval-glow-intro">
+    <section className={kiosk ? "piano-interval-glow is-kiosk" : "piano-interval-glow"} aria-labelledby="piano-interval-glow-title">
+      {kiosk ? <>
+        <h3 className="sr-only" id="piano-interval-glow-title">Interval Glow</h3>
+        <KioskSlot slot={KIOSK_MENU_SLOT}>{soundModelSelect}</KioskSlot>
+      </> : <header className="piano-interval-glow-intro">
         <div>
           <span>Interval Glow · one spacing, two perceptual lives</span>
           <h3 id="piano-interval-glow-title">Watch an interval travel—or feel it gather.</h3>
@@ -233,25 +252,15 @@ export function PianoIntervalGlowHud({
             <div><dt>woven bloom</dt><dd>simultaneous pair texture</dd></div>
             <div><dt>stable color</dt><dd>1–12 family; octave layers shrink inward</dd></div>
           </dl>
-          <label htmlFor="interval-glow-sound-model">
-            <span>Together bloom model</span>
-            <select
-              id="interval-glow-sound-model"
-              value={soundModelId}
-              onChange={(event) => onSoundModelChange(event.target.value as PianoSoundModelId)}
-            >
-              {PIANO_SOUND_MODELS.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-            </select>
-            <small>Changes the modeled bloom—not your MIDI or audio.</small>
-          </label>
+          {soundModelSelect}
         </aside>
-      </header>
+      </header>}
 
       <div className="interval-keyboard-horizon" aria-label="The full 88-key piano unrolled as equal semitone cells">
         <div>
-          <span>Entire keyboard · 88 equal steps</span>
+          <span>{kiosk ? "88 keys" : "Entire keyboard · 88 equal steps"}</span>
           <strong>{latestCopy}</strong>
-          <small>Piano key width is visually removed here: every cell is exactly one semitone. Current or latest field keys glow; the newest two attacks are joined.</small>
+          {kiosk ? null : <small>Piano key width is visually removed here: every cell is exactly one semitone. Current or latest field keys glow; the newest two attacks are joined.</small>}
         </div>
         <svg viewBox="0 0 880 92" role="img" aria-label={`Full piano range from MIDI ${KEYBOARD_LOW} through ${KEYBOARD_HIGH}. ${latestCopy}.`}>
           {Array.from({ length: KEYBOARD_SIZE }, (_, index) => {
@@ -469,30 +478,30 @@ export function PianoIntervalGlowHud({
 
       <div className="interval-glow-readings">
         <article>
-          <span>1 · in time · felt as motion</span>
+          <span>{kiosk ? "In time" : "1 · in time · felt as motion"}</span>
           <strong>{latestSequentialFeeling ? latestSequentialFeeling.phrase : "Play across two separate moments"}</strong>
-          <p>{latestSequentialTransition && sequentialDistance != null
+          {kiosk ? null : <p>{latestSequentialTransition && sequentialDistance != null
             ? <><b>{signedSemitones(latestSequentialTransition.signedSemitones)} semitones · {Math.round(latestSequentialTransition.onsetGapMs)} ms</b><br />Words to test: {latestSequentialFeeling!.possibleWords}. {latestSequentialFeeling!.listeningPrompt}</>
-            : "A move outside the chord window becomes an arrow. Its direction, bend, and pace come from the performed attacks."}</p>
+            : "A move outside the chord window becomes an arrow. Its direction, bend, and pace come from the performed attacks."}</p>}
         </article>
         <article>
-          <span>2 · at once · felt as texture</span>
+          <span>{kiosk ? "At once" : "2 · at once · felt as texture"}</span>
           <strong>{field.notes.length >= 2 && featuredTogetherFeeling ? `${featuredTogetherFeeling.phrase} inside ${field.notes.length} notes` : "Hold or closely attack a pair"}</strong>
-          <p><b>From low to high:</b> {field.adjacentGaps.length ? field.adjacentGaps.join(" – ") : "—"}<br /><b>Pair textures:</b> {togetherTextureList || "—"}{fieldPerception ? <><br /><b>{soundModel.shortLabel} shape:</b> rough edge {Math.round(fieldPerception.roughness * 100)} · fused core {Math.round(fieldPerception.fusion * 100)} · spread {Math.round(fieldPerception.openness * 100)}</> : null}</p>
+          {kiosk ? null : <p><b>From low to high:</b> {field.adjacentGaps.length ? field.adjacentGaps.join(" – ") : "—"}<br /><b>Pair textures:</b> {togetherTextureList || "—"}{fieldPerception ? <><br /><b>{soundModel.shortLabel} shape:</b> rough edge {Math.round(fieldPerception.roughness * 100)} · fused core {Math.round(fieldPerception.fusion * 100)} · spread {Math.round(fieldPerception.openness * 100)}</> : null}</p>}
         </article>
         <article>
-          <span>3 · one spacing · two lives</span>
+          <span>{kiosk ? "Try next" : "3 · one spacing · two lives"}</span>
           <strong>{latestInterval ? `Play ${latestInterval.exactSemitones} st broken → together` : "Build a direct contrast"}</strong>
-          <p>{latestInterval ? `First release the lower note before the upper attack; then sustain both inside ${chordWindowMs} ms. The color stays fixed while travel becomes texture. ${newestCue}` : "Use the same two keys first in sequence, then together. Notice which felt words survive the change."}</p>
+          {kiosk ? null : <p>{latestInterval ? `First release the lower note before the upper attack; then sustain both inside ${chordWindowMs} ms. The color stays fixed while travel becomes texture. ${newestCue}` : "Use the same two keys first in sequence, then together. Notice which felt words survive the change."}</p>}
         </article>
       </div>
 
-      <footer className="interval-glow-boundary">
+      {kiosk ? null : <footer className="interval-glow-boundary">
         <strong>What is measured</strong>
         <span>MIDI key number, attack direction, onset gap, and grouping time. Semitone counts are exact key subtraction.</span>
         <strong>What is not measured</strong>
         <span>Your piano’s acoustic spectrum, tuning, pedal resonance, loudness, emotion, consonance, or musical quality. The bloom’s roughness, fusion, and openness use an equal-level {soundModel.shortLabel} teaching spectrum; felt words remain yours to accept or reject.</span>
-      </footer>
+      </footer>}
     </section>
   );
 }

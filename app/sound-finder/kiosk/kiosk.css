@@ -1,4 +1,7 @@
 [data-piano-kiosk] {
+  /* The bar's height with its border. At 900 px and below the tabs take a
+     row of their own, so the bar is two rows tall. */
+  --kiosk-bar-h: 61px;
   min-height: 100dvh;
   padding: 0 10px 8px;
 }
@@ -35,17 +38,61 @@
   top: 0;
   z-index: 40;
   min-height: 60px;
-  padding-block: 7px;
+  padding-block: 4px;
   /* A little of each colour flash still shows through the bar. */
   background: color-mix(in srgb, var(--background) 84%, transparent);
   border-bottom: 1px solid var(--line);
 }
 
 .kiosk-bar-slot { flex: 1; min-width: 0; }
-.kiosk-bar-title { font-size: 1.05rem; font-weight: 600; }
+
+/* The four tools as tabs at the left of the bar. The open tool is filled. */
+.kiosk-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 3px;
+  background: rgb(255 255 255 / .03);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.kiosk-tabs button {
+  min-height: 44px;
+  padding: 0 clamp(10px, 1.2vw, 18px);
+  font-size: .9rem;
+  font-weight: 600;
+  color: #c3cddb;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.kiosk-tabs button[aria-current="page"] { background: #a6e6df; color: #0a2026; }
+.kiosk-tabs button:not([aria-current]):active { background: var(--surface); }
+.kiosk-tabs button:focus-visible { outline: 2px solid var(--piano-blue); outline-offset: 1px; }
+.kiosk-tab-short { display: none; }
+/* Short names where the single bar is tight. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .kiosk-tab-long { display: none; }
+  .kiosk-tab-short { display: inline; }
+}
+/* At 900 px and below the tabs fill the first row, the tool's controls,
+   Hum, MIDI and the menu the second, so nothing overlaps or runs offscreen. */
+@media (max-width: 900px) {
+  /* Two rows only while the tabs show; Sound Finder only hides them. */
+  [data-piano-kiosk]:has(.kiosk-tabs) { --kiosk-bar-h: 113px; }
+  .kiosk-toolbar { flex-wrap: wrap; row-gap: 6px; }
+  .kiosk-tabs { flex: 1 0 100%; }
+  .kiosk-tabs button { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+}
+@media (max-width: 560px) {
+  .kiosk-tab-long { display: none; }
+  .kiosk-tab-short { display: inline; }
+}
 
 .kiosk-toolbar > button,
-.kiosk-menu :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary),
+.kiosk-menu :is(.kiosk-actions > button, .kiosk-actions > div > button, summary),
 .kiosk-settings :is(button, select) {
   display: flex;
   align-items: center;
@@ -92,7 +139,7 @@
 /* The menu slides in from the right, under the bar. */
 .kiosk-menu {
   position: fixed;
-  top: 60px;
+  top: var(--kiosk-bar-h);
   right: 0;
   bottom: 0;
   z-index: 21;
@@ -114,15 +161,14 @@
   @keyframes kiosk-menu-in { from { transform: translateX(100%); } }
 }
 .kiosk-menu-slot:empty { display: none; }
-.kiosk-menu nav,
+.kiosk-menu-slot:empty + .kiosk-actions { padding-top: 0; border-top: 0; }
 .kiosk-menu .kiosk-actions { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
-.kiosk-menu :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary) {
+.kiosk-menu :is(.kiosk-actions > button, .kiosk-actions > div > button, summary) {
   justify-content: flex-start;
   width: 100%;
   min-height: 48px;
   font-size: .95rem;
 }
-.kiosk-menu nav button[aria-current],
 .kiosk-settings header button {
   background: #a6e6df;
   color: #0a2026;

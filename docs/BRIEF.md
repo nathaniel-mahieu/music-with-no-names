@@ -23,7 +23,7 @@ An in-browser music-learning lab. It teaches music through sound itself (frequen
 | Voice | Microphone pitch coach (audio is not recorded or uploaded) |
 | **Piano** (where most recent work happened) | Silent MIDI companion with many lenses: Immersion / Resonance Sky, Research HUD, Scale Gravity, Scale Quality, Sight Shapes, EchoKey, Score Flow (MusicXML import plus play-along), **Sound Finder** (untimed ear search over a hidden score, currently v2.34), **Absolute Pitch**, and **Anchor Drill** (spaced pitch recall) |
 | Color & Texture | Its own lab under More → Pitch relationships, not a Piano lens: an authored demo of overlapping notes shown as colour and texture |
-| **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Interval Glow, with a menu for Sound Finder, Immersion and Absolute Pitch, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
+| **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Interval Glow, with tabs for Sound Finder, Immersion and Absolute Pitch in the top bar, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
 | Site-wide pitch visuals | Grand-staff glow, edge rim, note-name flash and live hum tracking |
 | Technical Notes | Implementation and model reference, model cards and the pitch-colour appendix |
 

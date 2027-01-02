@@ -187,7 +187,8 @@ test("tablet kiosk starts in Interval Glow (Sound Finder when solo) with four to
   assert.match(toolbar, /setFinderOnly\(readKioskFinderOnly\(\)\)/);
   assert.match(piano, /kiosk \|\| focusLens === "scale-quality" \|\| isPitchTrainerFocus \? null/);
   assert.match(toolbar, /KIOSK_TOOLS = \["ear-search", "immersion", "absolute-pitch", "interval-glow"\]/);
-  assert.match(toolbar, /!finderOnly \|\| id === "ear-search"/);
+  assert.match(toolbar, /\{finderOnly \? null : <nav className="kiosk-tabs" aria-label="Practice tools">/);
+  assert.match(toolbar, /TAB_ORDER: Tool\[\] = \["interval-glow", "ear-search", "immersion", "absolute-pitch"\]/);
   assert.match(toolbar, /localStorage\.setItem\(ONLY_FINDER/);
   assert.match(toolbar, /title="Restart practice" onClick=\{\(\) => window\.location\.reload\(\)\}>[\s\S]*?Refresh/);
   assert.equal((kiosk.concat(toolbar, piano, hud).match(/location\.reload/g) ?? []).length, 1);

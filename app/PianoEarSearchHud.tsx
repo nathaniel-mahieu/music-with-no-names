@@ -1376,8 +1376,13 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   };
   // Tap a bar to move the practice window there. Chips inside the window stay
   // ear-hint buttons above the bar's own tap target.
+  const kioskPlayButton = visiblePhase === "playing"
+    ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}><span aria-hidden="true">■</span>Stop</button>
+    : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}><span aria-hidden="true">▶</span><span className={styles.playLabel}>Play<span className={styles.playRest}> phrase to find</span></span></button>;
+  // Kiosk: the main action heads the rail, above the score's title and bars.
   const songRail = <aside className={styles.songRail} aria-label="Song progress">
-    <div className={styles.songHead}><span>Song</span>{isDemo ? null : framePicker}</div>
+    {isDemo ? null : <div className={styles.kioskPlay}>{kioskPlayButton}</div>}
+    <div className={styles.songHead}>{isDemo ? <span>Song</span> : <h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3>}{isDemo ? null : framePicker}</div>
     <ol ref={songListRef} className={styles.songBars}>{songBars.map((bar, index) => {
       const inWindow = windowBar(bar.measureIndex);
       const start = chunks.findIndex((candidate) => candidate.sourceStartMeasureIndex === bar.measureIndex && candidate.startHalf === 0);
@@ -1438,20 +1443,14 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
 
   return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen} data-demo={isDemo || undefined} data-sound-finder={kiosk ? "kiosk" : undefined}>
     {kiosk ? <KioskStaffLayer slots={foundSlots} showFound={showFoundNotes} hidden={revealed} /> : null}
-    {/* Kiosk: the title, the main action and Reveal share the toolbar's one
-        slim bar; Reset, Demo and Settings sit in its menu. */}
-    {kiosk && isDemo ? <KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>
-      <div className={styles.identity}><span>Visual demo</span><h3 id="ear-search-title">{scoreTitle}</h3></div>
+    {/* Kiosk: Reveal sits in the toolbar's one slim bar, Play phrase to find
+        and the title head the song rail, and Reset, Demo and Settings sit in
+        the menu. */}
+    {kiosk && isDemo ? <KioskSlot slot={KIOSK_BAR_SLOT}><div className={cx(styles.kioskBar, styles.kioskBarDemo)}>
+      <h3 className="sr-only" id="ear-search-title">Visual demo · {scoreTitle}</h3>
       <div className={styles.kioskPlay}>{demoControls}</div>
     </div></KioskSlot> : kiosk ? <>
-      <KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>
-        <div className={styles.identity}><h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3></div>
-        <div className={styles.kioskPlay}>
-          {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}><span aria-hidden="true">■</span>Stop</button>
-            : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}><span aria-hidden="true">▶</span><span className={styles.playLabel}>Play<span className={styles.playRest}> phrase to find</span></span></button>}
-        </div>
-        {revealButton}
-      </div></KioskSlot>
+      <KioskSlot slot={KIOSK_BAR_SLOT}><div className={cx(styles.kioskBar, styles.kioskBarReveal)}>{revealButton}</div></KioskSlot>
       <KioskSlot slot={KIOSK_MENU_SLOT}><div className={styles.kioskMenuTools} role="group" aria-label="Sound Finder">
         {visiblePhase !== "playing" && !listeningOnly ? <button type="button" {...KIOSK_MENU_CLOSE} onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset"}</button> : null}
         <span {...KIOSK_MENU_CLOSE}>{demoButton}</span>
