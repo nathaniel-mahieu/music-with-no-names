@@ -74,6 +74,8 @@ In **Sound Finder → Progress only**, all four cards read **Hidden** after a fi
 
 In local Chromium, [PR #21](https://github.com/nathaniel-mahieu/music-with-no-names/pull/21) at `3088599` fit Interval Glow on one 1024 × 600 screen. At 640 × 480 and 800 × 1280 the page still fit, but the ring measured 0 px high. At 640 × 480, **Play** started below the screen and **Hum** and **Connect MIDI** covered most of **Exit demo** after the last guess. Both 24-tone cold checks worked. Only the round without feedback added a history entry. These are [browser checks](BACKLOG.md#now) on a review build. [STU-340]
 
+In local Chromium at `d2bb43c`, the ring measured 193 px high at 640 × 480 and 982 px at 800 × 1280. **Play** and bar 1 appeared before scrolling. With **Sound Finder only** on at 640 × 480, **Reveal** left a 58 px gap under the toolbar, exposing a **Play** button that ignored taps. At 320 × 568, tapping the end of **Replay demo** exited the demo on both this build and `main` at `224cc02`. [STU-348]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
