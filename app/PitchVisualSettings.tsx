@@ -19,8 +19,13 @@ export function PitchVisualSettingsMenu() {
   const allOff = !settings.glowFlash && !settings.noteFlash && !settings.staffFlash && !settings.nameFlash;
 
   useEffect(() => {
-    const closeOutside = (event: PointerEvent) => {
+    // Outside the kiosk menu a press anywhere else closes the panel, swipes
+    // included. Inside the kiosk menu the panel sits inline above other rows,
+    // so it waits for the click: collapsing on press would move the tapped row.
+    const inKioskMenu = () => Boolean(detailsRef.current?.closest("#kiosk-menu"));
+    const closeOutside = (event: Event) => {
       const details = detailsRef.current;
+      if ((event.type === "click") !== inKioskMenu()) return;
       if (details?.open && event.target instanceof Node && !details.contains(event.target)) {
         details.open = false;
       }
@@ -32,9 +37,11 @@ export function PitchVisualSettingsMenu() {
       details.querySelector("summary")?.focus();
     };
     document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("click", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("click", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, []);

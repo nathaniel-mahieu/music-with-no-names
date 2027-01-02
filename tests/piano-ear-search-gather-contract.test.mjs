@@ -150,26 +150,47 @@ test("kiosk Sound Finder keeps every setting in one closed Settings panel and hi
   assert.match(source, /const \[open, setOpen\] = useState\(false\);/, "the Settings panel starts closed");
   assert.match(source, /<FinderSettings>\{searchControls\}<div className=\{styles\.controls\}>\{soundControls\}<\/div>/,
     "the kiosk panel holds both the search and the sound controls");
-  assert.match(source, /\{kiosk \? null : searchControls\}/, "the kiosk deck does not also show the search controls");
+  assert.doesNotMatch(source.slice(source.indexOf("<KioskSlot slot={KIOSK_BAR_SLOT}>"), source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>")), /searchControls/,
+    "the kiosk bar does not also show the search controls");
   assert.match(source, /\{!isDemo && !kiosk && <footer className=\{styles\.footerDeck\}>/, "the kiosk has no footer of sound controls");
   assert.match(source, /compact && builtInScore \? "Demo piece"/, "kiosk and phone call the built-in score Demo piece");
 });
 
-test("kiosk Sound Finder: title once, Play phrase to find at the top centre, demo beside Settings, bars picked from the rail", async () => {
+test("kiosk Sound Finder: one slim bar with Play phrase to find, Reveal, MIDI and a menu; bars picked from the rail", async () => {
   const source = await readHud();
-  assert.match(source, /kiosk \? <div className=\{styles\.identity\}><h3 id="ear-search-title"/,
-    "the kiosk heading is the music's title, with no second Sound Finder label");
-  assert.match(source, /<div className=\{styles\.kioskPlay\}>[\s\S]*?Play phrase to find<\/button>/,
-    "the main action is its own centred block");
-  assert.match(source, /\{revealButton\}\s*\{demoButton\}\s*<FinderSettings>/, "the demo starts from the header, next to Settings");
+  const toolbar = await readFile(new URL("../app/sound-finder/kiosk/KioskToolbar.tsx", import.meta.url), "utf8");
+  const bar = source.slice(source.indexOf("<KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>\n        <div className={styles.identity}>"), source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"));
+  assert.match(bar, /<div className=\{styles\.identity\}><h3 id="ear-search-title"/, "the bar's heading is the music's title only");
+  assert.match(bar, /<div className=\{styles\.kioskPlay\}>[\s\S]*?Play phrase to find<\/button>[\s\S]*?\{revealButton\}/,
+    "the bar holds the main action and Reveal");
+  assert.doesNotMatch(bar, /demoButton|FinderSettings|resetSearch|frameStepper/, "everything else is in the menu");
+  const menu = source.slice(source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>"), source.indexOf("</KioskSlot>", source.indexOf("<KioskSlot slot={KIOSK_MENU_SLOT}>")));
+  assert.match(menu, /resetSearch[\s\S]*?\{demoButton\}[\s\S]*?<FinderSettings>/, "Reset, Demo and Settings move to the menu");
+  // The toolbar keeps MIDI status and the menu button; the tool tabs, hum,
+  // Visuals, Kiosk settings and Refresh live in the slide-out panel.
+  const menuPanel = toolbar.slice(toolbar.indexOf('<aside ref={menuRef} id="kiosk-menu"'), toolbar.indexOf("</aside>"));
+  const barPart = toolbar.slice(toolbar.indexOf('<header className="kiosk-toolbar">'), toolbar.indexOf('<aside ref={menuRef}'));
+  assert.match(barPart, /className="kiosk-midi"/);
+  assert.match(barPart, /aria-label="Menu" aria-expanded=\{menuOpen\} aria-controls="kiosk-menu"/);
+  for (const part of [/<nav aria-label="Practice tools">/, /<HumMonitorToggle \/>/, /<PitchVisualSettingsMenu \/>/, /Kiosk settings/, /Refresh/]) {
+    assert.match(menuPanel, part);
+    assert.doesNotMatch(barPart, part);
+  }
   const rail = source.slice(source.indexOf("const songRail ="), source.indexOf("const kioskStatus ="));
   assert.doesNotMatch(rail, /demoButton/, "the song rail's bottom strip no longer holds the demo");
   assert.match(rail, /const canJump = start >= 0 && start !== safeChunkIndex && !isDemo;/,
     "every bar but the current start is a tap target, inside or outside the box");
   assert.match(rail, /onClick=\{\(\) => chooseChunk\(start\)\}/);
   assert.match(rail, /\{framePicker\}/, "a compact dropdown stays as a fallback");
-  assert.match(source, /kiosk \? <>[\s\S]*?<div className=\{styles\.transport\}>(?:(?!frameStepper)[\s\S])*?<\/FinderSettings>/,
-    "the kiosk header drops the old arrow stepper");
+});
+
+test("kiosk exact map: Reveal turns into Close in the same place, with no explanatory text", async () => {
+  const source = await readHud();
+  const css = await readFile(new URL("../app/PianoEarSearchHud.module.css", import.meta.url), "utf8");
+  assert.match(source, /\{revealed \? kiosk \? "Close" : "Hide exact map" : kiosk \? "Reveal" : "Reveal exact map"\}/);
+  assert.match(source, /explain=\{!kiosk\}/, "the kiosk map drops the explanatory paragraph");
+  assert.match(source, /\{explain \? <p>This exact map appears only because you chose Reveal/, "the main lab keeps it");
+  assert.match(css, /\.kioskReveal \{\s*inset: 66px 10px 10px;/, "the map opens under the bar, so Close stays where Reveal was");
 });
 
 test("kiosk staff lines flash in the same layer and colour as the clefs", async () => {
@@ -180,21 +201,74 @@ test("kiosk staff lines flash in the same layer and colour as the clefs", async 
   ]);
   assert.match(layer, /GRAND_STAFF_LINES\.map[\s\S]*?className=\{styles\.line\}[\s\S]*?<StaffClefs \/>/, "lines and clefs render together");
   assert.match(layer, /<div ref=\{flashRef\} className=\{styles\.flash\}[\s\S]*?\{clefs\}/, "both share the flash envelope");
-  assert.match(css, /\.baseline, \.flash \{ color: #f1f3f6; \}/);
+  assert.match(css, /\.baseline, \.flash \{ --kiosk-staff-ink: #f1f3f6; color: var\(--kiosk-staff-ink\); \}/);
+  assert.match(css, /\.flash \{ z-index: 8; opacity: 0; \}/, "the flash sits under the notes (z-index 9), so no line crosses a notehead");
   assert.match(css, /\.line \{[\s\S]*?background: currentColor;/);
   assert.match(css, /\.clefs \{[\s\S]*?fill: currentColor;/);
   assert.match(kiosk, /\[data-pitch-staff\] > :is\(i, span\) \{ visibility: hidden; \}/, "the page's dimmer lines step aside");
 });
 
-test("kiosk header keeps every tool clear of the centred Play button at any width", async () => {
-  const css = await readFile(new URL("../app/PianoEarSearchHud.module.css", import.meta.url), "utf8");
-  // A browser sweep (640–1920 px, during practice and after completion) found
-  // Reset / Practice again over Play at 901–1100 px with a 900 px breakpoint.
-  assert.match(css, /@media \(min-width: 1151px\) \{\s*:global\(\[data-piano-kiosk\]\) \.kioskDeck \{ grid-template-columns: minmax\(0, 1fr\) auto minmax\(max-content, 1fr\); \}/,
-    "one row only from 1151 px, and the tools column never shrinks under its content");
-  assert.match(css, /@media \(min-width: 640px\) and \(max-width: 1150px\) \{\s*:global\(\[data-piano-kiosk\]\) \.kioskDeck \{ grid-template-columns: minmax\(0, 1fr\) auto; \}[\s\S]*?\.kioskDeck \.kioskPlay \{ grid-column: 1 \/ -1; grid-row: 2; \}/,
-    "narrower kiosks put Play on its own row");
-  assert.doesNotMatch(css, /\.kioskDeck \{ grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\); \}/);
-  const hud = await readHud();
-  assert.match(hud, /choose \$\{kiosk \? "Reset" : "Reset probes"\} for a fresh search/, "kiosk copy names the button it shows");
+test("kiosk notes stay twice as long, and the colour covers 1.75 times the STU-298 area", async () => {
+  const [layer, visuals, kiosk] = await Promise.all([
+    readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/PitchVisuals.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/sound-finder/kiosk/kiosk.css", import.meta.url), "utf8"),
+  ]);
+  assert.match(visuals, /export const NOTE_FLASH_MS = 820;/);
+  assert.match(visuals, /duration: \(reducedMotion \? NOTE_FLASH_REDUCED_MS : NOTE_FLASH_MS\) \* hold/);
+  assert.match(layer, /export const KIOSK_NOTE_HOLD_SCALE = 2;/);
+  assert.match(layer, /setNoteHoldScale\(KIOSK_NOTE_HOLD_SCALE\);\s*return \(\) => setNoteHoldScale\(1\);/, "the main lab keeps 820 ms");
+  assert.match(kiosk, /transparent 12\.25%, transparent 87\.75%/);
+  assert.match(kiosk, /transparent 17\.5%, transparent 82\.5%/);
+  assert.match(kiosk, /height: calc\(6\.125 \* var\(--pitch-staff-step-size\)\);/);
+  assert.match(kiosk, /\[data-quarter-note\] > ellipse \{ rx: 1\.32px; ry: \.94px; transform: rotate\(-20deg\); \}/, "a notehead one staff space tall");
+});
+
+test("kiosk ledger lines draw under every note, never inside a later note's layer (STU-302 review)", async () => {
+  const [layer, layerCss, kiosk] = await Promise.all([
+    readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/sound-finder/kiosk/KioskStaffLayer.module.css", import.meta.url), "utf8"),
+    readFile(new URL("../app/sound-finder/kiosk/kiosk.css", import.meta.url), "utf8"),
+  ]);
+  // Each note sits in its own opacity layer, so a later note's ledgers (for
+  // example E6 over C6) or a note's own centre ledger (over its taper) would
+  // paint over a head. The kiosk hides both and draws them in the staff layer.
+  assert.match(kiosk, /body:has\(> \[data-kiosk-ledgers\]\) \[data-quarter-note\] > line,\s*body:has\(> \[data-kiosk-ledgers\]\) \[data-pitch-visual="note"\] > span > i:not\(:last-of-type\) \{ display: none; \}/);
+  assert.match(layer, /<div ref=\{ledgerRef\} className=\{styles\.ledgerLayer\} data-kiosk-ledgers=""[\s\S]*?\{ledgersVisible \? LEDGERED_NOTES\.map[\s\S]*?styles\.ledgerAtHead[\s\S]*?styles\.ledgerAtTaper/,
+    "ledgers at both the note and its taper live in their own layer, under the notes");
+  // All four Visuals combinations: the notes' own ledgers stay hidden whenever
+  // kiosk Sound Finder is open (the marker renders before any settings check),
+  // and the replacements follow the note markers, not the staff flash.
+  assert.match(layer, /if \(!mounted\) return null;[\s\S]*?if \(!visible\) return createPortal\(ledgerLayer, document\.body\);/);
+  assert.match(layer, /const ledgersVisible = staffMode && settings\.noteFlash;/);
+  assert.match(layer, /subscribeNoteFlash\(\(notes\) => \{[\s\S]*?querySelector\(`\[data-ledger-note="\$\{note\}"\]`\)[\s\S]*?ledgers\.animate\(\.\.\.kioskNoteEnvelope\(\)\)/,
+    "each note's ledgers share its envelope");
+  assert.match(layerCss, /\.ledgerAtHead \{ left: var\(--pitch-staff-note-x\); \}/);
+  assert.match(layerCss, /\.ledgerAtTaper \{ left: 50%; \}/);
+  assert.match(layerCss, /\.ledgerLayer \{\s*position: fixed;\s*inset: 0;\s*z-index: 8;/);
+  const visuals = await readFile(new URL("../app/PitchVisuals.tsx", import.meta.url), "utf8");
+  assert.match(visuals, /if \(staffMode && current\.noteFlash\) \{[\s\S]*?noteFlashListenersRef\.current\.forEach/);
+});
+
+test("kiosk menu rows stay put until a tap lands, and the map keeps focus with Close (STU-302 review)", async () => {
+  const [hud, visuals, toolbar, css] = await Promise.all([
+    readHud(),
+    readFile(new URL("../app/PitchVisualSettings.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/sound-finder/kiosk/KioskToolbar.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/PianoEarSearchHud.module.css", import.meta.url), "utf8"),
+  ]);
+  const settings = hud.slice(hud.indexOf("function FinderSettings("), hud.indexOf("return <div ref={rootRef} className={styles.finderSettings}>"));
+  assert.match(settings, /document\.addEventListener\("click", closeOutside\)/, "Settings collapses after the tap, not on pointerdown");
+  assert.doesNotMatch(settings, /addEventListener\("pointerdown"/);
+  assert.match(visuals, /if \(\(event\.type === "click"\) !== inKioskMenu\(\)\) return;/,
+    "Visuals waits for the click only inside the kiosk menu; elsewhere a press or swipe still closes it");
+  assert.match(visuals, /document\.addEventListener\("pointerdown", closeOutside\);\s*document\.addEventListener\("click", closeOutside\);/);
+  assert.match(toolbar, /\[menuRef, menuButtonRef, settings\]\.some\(\(ref\) => ref\.current\?\.contains\(target\)\)/,
+    "a tap on the bar (Reveal, Play) closes the menu");
+  assert.match(hud, /<div className=\{cx\(styles\.stage, kiosk && styles\.kioskStage\)\} inert=\{kiosk && revealed \? true : undefined\}>/,
+    "controls under the kiosk map are inert");
+  assert.match(hud, /if \(event\.key !== "Tab" \|\| event\.currentTarget\.getAttribute\("role"\) !== "dialog"\) return;/,
+    "only the modal map traps Tab");
+  assert.match(css, /@media \(max-width: 480px\) \{\s*\.kioskBar \{ grid-template-columns: minmax\(0, 1fr\) auto; gap: 6px; \}/,
+    "a phone-width kiosk keeps Play and Reveal apart");
 });

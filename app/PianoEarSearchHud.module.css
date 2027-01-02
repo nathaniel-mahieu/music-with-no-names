@@ -1,4 +1,5 @@
-.shell, .palette {
+/* The kiosk bar and menu hold Sound Finder controls outside the shell. */
+.shell, .palette, .kioskBar, .kioskMenuTools {
   --ear-ink: #f5f2e9;
   --ear-muted: #aaaebe;
   --ear-line: rgba(197, 209, 232, .16);
@@ -52,16 +53,19 @@
 
 .shell button,
 .shell select,
-.shell input {
+.shell input,
+:is(.kioskBar, .kioskMenuTools) :is(button, select, input) {
   font: inherit;
 }
 
 .shell button,
-.shell select {
+.shell select,
+:is(.kioskBar, .kioskMenuTools) :is(button, select) {
   min-height: 44px;
 }
 
-.shell button {
+.shell button,
+:is(.kioskBar, .kioskMenuTools) button {
   color: var(--ear-ink);
   border: 1px solid rgba(196, 209, 232, .22);
   border-radius: 12px;
@@ -69,17 +73,20 @@
   cursor: pointer;
 }
 
-.shell button:hover:not(:disabled) {
+.shell button:hover:not(:disabled),
+:is(.kioskBar, .kioskMenuTools) button:hover:not(:disabled) {
   border-color: rgba(114, 230, 209, .55);
   background: rgba(25, 34, 49, .92);
 }
 
-.shell button:disabled {
+.shell button:disabled,
+:is(.kioskBar, .kioskMenuTools) button:disabled {
   opacity: .38;
   cursor: not-allowed;
 }
 
 .shell button:focus-visible,
+:is(.kioskBar, .kioskMenuTools) :is(button, select, input):focus-visible,
 .shell select:focus-visible,
 .shell input:focus-visible,
 .shell label:has(input[type="file"]:focus-visible) {
@@ -1390,7 +1397,6 @@
 }
 
 /* Kiosk: one Settings button holds every search and sound choice. */
-.kioskDeck { position: relative; }
 .finderSettings { flex: none; }
 .finderSettings > button {
   display: inline-flex;
@@ -1447,12 +1453,6 @@
     padding: 8px 12px;
   }
   :global([data-piano-kiosk]) .commandDeck .identity { grid-row: 1 / 3; }
-  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto; }
-  :global([data-piano-kiosk]) .kioskDeck .identity { grid-row: auto; min-width: 0; }
-  :global([data-piano-kiosk]) .kioskDeck .identity > h3 { grid-column: 1; }
-  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 2; align-items: center; }
-  :global([data-piano-kiosk]) .kioskDeck .chunkStepper { flex: none; grid-template-columns: 44px minmax(150px, 220px) 44px; }
-  :global([data-piano-kiosk]) .kioskDeck .transport > :is(button, .finderSettings > button) { min-height: 44px; }
   :global([data-piano-kiosk]) .identity p { white-space: normal; line-height: 1.35; }
   :global([data-piano-kiosk]) .identity .scoreUpload { font-size: .76rem; }
   :global([data-piano-kiosk]) .controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -1547,11 +1547,6 @@
   :global([data-piano-kiosk]) .commandDeck .scoreUpload { grid-row: 1 / 4; }
   :global([data-piano-kiosk]) .transport { grid-column: 1; }
   :global([data-piano-kiosk]) .transport > button { flex: none; }
-  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr); }
-  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 1; flex-wrap: wrap; }
-  :global([data-piano-kiosk]) .kioskDeck .chunkStepper { flex: 1 1 220px; }
-  :global([data-piano-kiosk]) .kioskDeck .finderSettings { margin-inline-start: auto; }
-  :global([data-piano-kiosk]) .kioskDeck .transport > .revealButton { flex: none; width: auto; }
   :global([data-piano-kiosk]) .stage {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: minmax(min-content, 1.55fr) minmax(185px, 1fr);
@@ -1565,8 +1560,6 @@
   :global([data-piano-kiosk]) .footerDeck > div { display: none; }
 }
 
-/* Keep the exact map above the sticky toolbar while its dialog is open. */
-:global([data-piano-kiosk]) .shell:has(.revealDrawer) { z-index: 30; }
 @media (min-width: 901px) and (max-height: 660px) {
   :global([data-piano-kiosk]) .compass article { padding-block: 2px; }
   :global([data-piano-kiosk]) .compass article small { line-height: 1.2; }
@@ -1754,41 +1747,63 @@
   :global([data-piano-kiosk]) .kioskStage .songRail { grid-row: 2; border-right: 0; border-top: 1px solid var(--ear-line); }
 }
 
-/* Kiosk header: the score title, the main action centred, then the tools. */
-.kioskPlay { display: flex; justify-content: center; }
+/* Kiosk bar: the score title, the main action centred, then Reveal. The
+   toolbar adds MIDI and the menu button on the right. */
+.kioskBar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.kioskBar .identity { grid-column: 1; }
+.kioskBar .identity h3 { margin: 0; font-size: 1.05rem; }
+.kioskBar .kioskPlay { grid-column: 2; }
+.kioskBar > .revealButton { grid-column: 3; justify-self: end; width: auto; min-height: 46px; padding-inline: 18px; font-weight: 700; }
+.kioskPlay { display: flex; justify-content: center; gap: 8px; }
 .kioskPlay > button {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 52px;
-  padding: 0 28px;
-  font-size: 1.05rem;
+  min-height: 46px;
+  padding: 0 26px;
+  font-size: 1rem;
   white-space: nowrap;
 }
 .kioskPlay > button > span { font-size: .8em; }
-.kioskDeck .demoButton {
-  color: var(--ear-ink);
-  border-color: rgba(196, 209, 232, .24);
-  background: transparent;
-  font-weight: 700;
+@media (max-width: 760px) {
+  .kioskBar { grid-template-columns: auto minmax(0, 1fr); }
+  .kioskBar .identity { display: none; }
+  .kioskBar .kioskPlay { grid-column: 1; justify-content: start; }
+  .kioskBar .kioskPlay > button { padding-inline: 14px; }
+  .kioskBar > .revealButton { grid-column: 2; }
 }
-/* One row only when the widest tool set fits beside the centred Play button
-   (Practice again + Reveal + Demo + Settings). The tools column never shrinks
-   below its content, so even an odd width can drift Play off-centre but can
-   never lay a tool over it. */
-@media (min-width: 1151px) {
-  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); }
-  :global([data-piano-kiosk]) .kioskDeck .identity { grid-column: 1; grid-row: 1; }
-  :global([data-piano-kiosk]) .kioskDeck .kioskPlay { grid-column: 2; grid-row: 1; }
-  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 3; grid-row: 1; justify-content: end; }
+/* Phone-width kiosk: Play and Reveal share what MIDI and the menu leave,
+   side by side and never overlapping. */
+@media (max-width: 480px) {
+  .kioskBar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .kioskBar .kioskPlay { min-width: 0; }
+  .kioskBar .kioskPlay > button { min-width: 0; max-width: 100%; gap: 6px; padding-inline: 10px; font-size: .84rem; }
+  .kioskBar > .revealButton { padding-inline: 10px; font-size: .84rem; }
 }
-@media (min-width: 640px) and (max-width: 1150px) {
-  :global([data-piano-kiosk]) .kioskDeck { grid-template-columns: minmax(0, 1fr) auto; }
-  :global([data-piano-kiosk]) .kioskDeck .identity { grid-column: 1; grid-row: 1; }
-  :global([data-piano-kiosk]) .kioskDeck .transport { grid-column: 2; flex-wrap: nowrap; }
-  :global([data-piano-kiosk]) .kioskDeck .kioskPlay { grid-column: 1 / -1; grid-row: 2; }
-  :global([data-piano-kiosk]) .kioskDeck .finderSettings { margin-inline-start: 0; }
+
+/* Kiosk menu: Reset, Demo and Settings, one per row, above the tool list. */
+.kioskMenuTools { display: grid; gap: 8px; }
+.kioskMenuTools > span { display: contents; }
+.kioskMenuTools :is(button, .finderSettings > button) { width: 100%; min-height: 48px; justify-content: flex-start; padding-inline: 14px; text-align: start; font-weight: 700; }
+.kioskMenuTools .finderSettings > button { display: flex; }
+.kioskMenuTools .finderSettings > button > span { margin-inline-start: auto; }
+.kioskMenuTools .finderSettingsPanel { position: static; width: auto; margin-top: 8px; box-shadow: none; }
+.kioskMenuTools .finderSettingsPanel .controls { grid-template-columns: 1fr 1fr; }
+.kioskMenuTools .finderSettingsPanel label { font-size: .75rem; }
+
+/* The kiosk's exact map opens under the bar, so Reveal turns into Close in
+   the same place and the menu stays reachable. */
+.kioskReveal {
+  inset: 66px 10px 10px;
+  grid-template-rows: minmax(0, 1fr);
+  background: #080b13;
 }
-@media (max-width: 639px) {
-  .kioskDeck .kioskPlay > button { flex: 1; }
-}
+/* While the map is open it sits over the staff and colour flashes; the bar
+   (z-index 40) stays above it. */
+:global([data-piano-kiosk]) .shell:has(.kioskReveal) { z-index: 30; }

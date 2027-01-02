@@ -4,10 +4,12 @@ import { readFile } from "node:fs/promises";
 
 const readSource = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-function markerAnimator(source, reducedMotion) {
+function markerAnimator(source, reducedMotion, hold = 1) {
   const body = source.match(/const animateMarker = \(element:[^\n]+\) => \{([\s\S]*?)\n    \};/)?.[1];
   assert.ok(body, "staff markers need a dedicated, inspectable opacity envelope");
-  return new Function("reducedMotion", `return (element) => {${body}\n};`)(reducedMotion);
+  const constant = (name) => Number(source.match(new RegExp(`export const ${name} = (\\d+);`))?.[1]);
+  return new Function("reducedMotion", "NOTE_FLASH_MS", "NOTE_FLASH_REDUCED_MS", "hold", `return (element) => {${body}\n};`)(
+    reducedMotion, constant("NOTE_FLASH_MS"), constant("NOTE_FLASH_REDUCED_MS"), hold);
 }
 
 function recordingElement(previous = []) {
@@ -62,7 +64,7 @@ test("fresh marker attacks cancel old fades before restarting at full opacity", 
 
 test("quarter notes and tapered spikes share the dedicated per-pitch marker animation", async () => {
   const source = await readSource("../app/PitchVisuals.tsx");
-  assert.match(source, /if \(staffMode && current.noteFlash\) valid.forEach\(\(note\) => animateMarker\(noteRef.current\?\.children.item\(note\)\)\)/);
+  assert.match(source, /if \(staffMode && current.noteFlash\) \{\s*valid.forEach\(\(note\) => animateMarker\(noteRef.current\?\.children.item\(note\)\)\);/);
   assert.doesNotMatch(source, /animate\(noteRef.current\?\.children.item\(note\),\s*\.86,\s*\.65\)/,
     "the old translucent marker envelope must not return");
   const layer = source.match(/<div ref=\{noteRef\}[\s\S]*?<\/div>/)?.[0] ?? "";
@@ -107,4 +109,16 @@ test("stronger marker flashes retain cancellation and hidden-reference protectio
   assert.match(clear, /getAnimations\?\.\(\{ subtree: true \}\)\.forEach\(\(animation\) => animation.cancel\(\)\)/);
   assert.match(piano, /if \(!revealPitchColor\) clearFlashes\(\)/);
   assert.match(piano, /if \(played && revealPitchColor && token === toneVisualTokenRef.current\) showPitchAttacks\(\[note\]\)/);
+});
+
+test("a page can hold staff markers longer: the kiosk doubles 820 ms to 1640 ms", async () => {
+  const source = await readSource("../app/PitchVisuals.tsx");
+  for (const [reduced, expected] of [[false, 1640], [true, 660]]) {
+    const { element, calls } = recordingElement();
+    markerAnimator(source, reduced, 2)(element);
+    assert.equal(calls[0].options.duration, expected);
+  }
+  const { element, calls } = recordingElement();
+  markerAnimator(source, false)(element);
+  assert.equal(calls[0].options.duration, 820, "the default hold is unchanged");
 });
