@@ -23,7 +23,7 @@ An in-browser music-learning lab. It teaches music through sound itself (frequen
 | Voice | Microphone pitch coach (audio is not recorded or uploaded) |
 | **Piano** (where most recent work happened) | Silent MIDI companion with many lenses: Immersion / Resonance Sky, Research HUD, Scale Gravity, Scale Quality, Sight Shapes, EchoKey, Score Flow (MusicXML import plus play-along), **Sound Finder** (untimed ear search over a hidden score, currently v2.34), **Absolute Pitch**, and **Anchor Drill** (spaced pitch recall) |
 | Color & Texture | Its own lab under More → Pitch relationships, not a Piano lens: an authored demo of overlapping notes shown as colour and texture |
-| **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Sound Finder, with tabs for Immersion, Absolute Pitch and Interval Glow, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
+| **Sound Finder kiosk** (added 2027-01-01) | `sound-finder/kiosk/`: tablet view that opens in Interval Glow, with tabs for Sound Finder, Immersion and Absolute Pitch, one shared MIDI connection, a **Sound Finder only** setting, manual Refresh, offline startup and a visual demo. `sound-finder/` is a separate phone view. Setup guide: `docs/sound-finder-tablet.md` |
 | Site-wide pitch visuals | Grand-staff glow, edge rim, note-name flash and live hum tracking |
 | Technical Notes | Implementation and model reference, model cards and the pitch-colour appendix |
 
@@ -47,9 +47,9 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 
 **Sound Finder piano kiosk.** A Samsung Galaxy Tab A11+ in landscape becomes a permanent companion for a digital piano: turn it on, sit down and play, with almost no interaction or upkeep. It is met when, on the real tablet and piano:
 
-1. The kiosk URL opens by itself at boot, in Sound Finder, with no on-screen keyboard.
+1. The kiosk URL opens by itself at boot, in Interval Glow (Sound Finder when **Sound Finder only** is on), with no on-screen keyboard.
 2. Sound Finder keeps its visuals, grand staff, live feedback, ear training, score import and reference playback, with touch-sized controls.
-3. Immersion, Absolute Pitch and Interval Glow are one tap away, and the **Sound Finder only** setting persists.
+3. Sound Finder, Immersion and Absolute Pitch are one tap away, and the **Sound Finder only** setting persists.
 4. USB MIDI and charging work together through one USB-C hub. MIDI survives tab switches and reconnects after an unplug where the browser allows it.
 5. It starts offline after the first visit. Nothing reloads by itself; **Refresh** is manual.
 6. Sound Finder progress survives switching tools.

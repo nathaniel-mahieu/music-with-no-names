@@ -148,7 +148,7 @@ import { PianoScaleGravityHud } from "@/app/PianoScaleGravityHud";
 import { PianoSightReadingHud } from "@/app/PianoSightReadingHud";
 import { PianoEchoKeyHud } from "@/app/PianoEchoKeyHud";
 import { PianoScoreFlowHud } from "@/app/PianoScoreFlowHud";
-import { KioskToolbar, KIOSK_TOOLS } from "./sound-finder/kiosk/KioskToolbar";
+import { KioskToolbar, KIOSK_TOOLS, readKioskFinderOnly } from "./sound-finder/kiosk/KioskToolbar";
 import { PianoEarSearchHud } from "@/app/PianoEarSearchHud";
 import { PianoAbsolutePitchHud } from "@/app/PianoAbsolutePitchHud";
 import { PianoAnchorDrillHud } from "@/app/PianoAnchorDrillHud";
@@ -4136,7 +4136,7 @@ export function PianoLab({ kiosk = false }: { kiosk?: boolean } = {}) {
   const [latchedNotes, setLatchedNotes] = useState<Map<number, number>>(new Map());
   const [showConventions, setShowConventions] = useState(false);
   const [frozen, setFrozen] = useState(false);
-  const [focusLens, setFocusLens] = useState<FocusLens>(kiosk ? "ear-search" : "explore");
+  const [focusLens, setFocusLens] = useState<FocusLens>(kiosk ? "interval-glow" : "explore");
   const [sightShapesResetVersion, setSightShapesResetVersion] = useState(0);
   const [echoKeyResetVersion, setEchoKeyResetVersion] = useState(0);
   const [scaleQualityEntryAnchorId, setScaleQualityEntryAnchorId] = useState(0);
@@ -4429,6 +4429,14 @@ export function PianoLab({ kiosk = false }: { kiosk?: boolean } = {}) {
       document.removeEventListener("visibilitychange", flushWhenHidden);
       flushPianoSession();
     };
+  }, [kiosk]);
+
+  useEffect(() => {
+    if (!kiosk) return;
+    // The kiosk opens in Interval Glow, except with Sound Finder only on: then
+    // Sound Finder is the one visible tab, so it must also be the open tool.
+    const restore = window.setTimeout(() => { if (readKioskFinderOnly()) setFocusLens("ear-search"); }, 0);
+    return () => window.clearTimeout(restore);
   }, [kiosk]);
 
   useEffect(() => {
