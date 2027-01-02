@@ -67,3 +67,16 @@ export function scaleHint(feedback: EarSearchProbeFeedback | null): Hint {
   if (feedback.collection === "outside") return { title: "Outside the key", body: "Try a note that fits the notes around it." };
   return { title: "No clear key here", body: "Too few notes to tell." };
 }
+
+/** What a Progress only card says when hints are off. */
+export const PROGRESS_ONLY_HIDDEN: Hint = Object.freeze({ title: "Hidden", body: "Hints are off in Progress only." });
+
+/**
+ * The card a player sees. With Progress only on, the first screen still says
+ * "Play a note to start"; after any try in this pass, hints stay hidden, even
+ * when a replay has cleared the latest feedback. `attempts` is the pass's try
+ * count, which listening keeps and Reset clears.
+ */
+export function visibleHintCard(cue: Hint, progressOnly: boolean, attempts: number): Hint {
+  return progressOnly && attempts > 0 ? PROGRESS_ONLY_HIDDEN : cue;
+}

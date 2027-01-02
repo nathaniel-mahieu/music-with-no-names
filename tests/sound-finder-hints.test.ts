@@ -68,3 +68,33 @@ test("song finds survive a window round trip and a target-notes round trip", asy
   assert.deepEqual([...finds[top]].sort(), ["a", "b"]);
   assert.equal(recordSongFinds(finds, full, ["a"]), finds);
 });
+
+test("Progress only: start prompt before the first try, hidden after a find or a miss, through Stop, full playback and Reset", async () => {
+  const { advanceEarSearchTracker, createEarSearchTracker } = await import("../lib/piano-ear-search-model.ts");
+  const { rearmEarSearchTracker } = await import("../lib/piano-ear-search-session.ts");
+  const { visibleHintCard, PLAY_TO_START, PROGRESS_ONLY_HIDDEN } = await import("../lib/sound-finder-hints.ts");
+  const target = [landing("a", [72]), landing("b", [74]), landing("c", [76])];
+  // The card the kiosk renders from a tracker, as PianoEarSearchHud does.
+  const card = (tracker: ReturnType<typeof createEarSearchTracker>) =>
+    visibleHintCard(octaveHint(tracker.latest ?? null), true, tracker.probeCount);
+  const play = (tracker: ReturnType<typeof createEarSearchTracker>, id: number, note: number) =>
+    advanceEarSearchTracker(target, tracker, [{ id, note, onsetMs: id * 1_000 }], { chordWindowMs: 40, nowMs: id * 1_000 + 500 });
+
+  let tracker = createEarSearchTracker(target, 0);
+  assert.deepEqual(card(tracker), PLAY_TO_START);
+  // A find (MIDI 72), then a miss (MIDI 90).
+  for (const [id, note] of [[1, 72], [2, 90]] as const) {
+    tracker = play(tracker, id, note);
+    assert.deepEqual(card(tracker), PROGRESS_ONLY_HIDDEN, `after MIDI ${note}`);
+    // Stop or a finished replay of an unfinished pass: feedback clears, the tries stay.
+    for (const options of [{}, { restartCompleted: true }]) {
+      const replayed = rearmEarSearchTracker(target, tracker, id + 10, options);
+      assert.equal(replayed.latest, null);
+      assert.deepEqual(card(replayed), PROGRESS_ONLY_HIDDEN, `replay after MIDI ${note} keeps hints hidden`);
+    }
+  }
+  // Reset starts a fresh pass, so the start prompt returns.
+  assert.deepEqual(card(rearmEarSearchTracker(target, tracker, 20, { resetProgress: true })), PLAY_TO_START);
+  // With hints on, the real cue always shows.
+  assert.deepEqual(visibleHintCard(PLAY_TO_START, false, 5), PLAY_TO_START);
+});

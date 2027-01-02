@@ -294,6 +294,8 @@ test("STU-321 review fixes: arrow pivot, compact Play, Sound scoped to kiosk and
   assert.match(source, /if \(isStandalone \|\| kiosk\) \{\s*try \{ setSound\(parseSoundFinderSound/);
   assert.equal(source.match(/scheduleLegacyTriangleNote\(/g)?.length, 2, "the main lab's phrase and hint keep the triangle voice");
   assert.doesNotMatch(source, /scheduleSoundFinderNote\(context!, master!, sound,/);
-  // Progress only: "Play a note to start" before the first try, then hints stay hidden.
-  assert.match(source, /<strong>\{blind && feedback \? "Hidden" : cue\.title\}<\/strong>/);
+  // Progress only keys on the pass's try count, which survives a replay (tests/sound-finder-hints.test.ts).
+  assert.match(source, /<strong>\{visibleHintCard\(cue, blind, attempts\)\.title\}<\/strong>/);
+  assert.match(source, /const attempts = evaluation\?\.probeCount \?\? 0;/);
+  assert.doesNotMatch(source, /blind && feedback/);
 });

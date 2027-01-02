@@ -58,7 +58,7 @@ import {
   type EarSearchVoice,
 } from "@/lib/piano-ear-search-model";
 import { recordSongFinds, songFindsKey, type SongFinds } from "@/lib/sound-finder-song";
-import { chordHint, directionHint, intervalHint, octaveHint, PLAY_TO_START, scaleHint, type Hint } from "@/lib/sound-finder-hints";
+import { chordHint, directionHint, intervalHint, octaveHint, PLAY_TO_START, scaleHint, visibleHintCard, type Hint } from "@/lib/sound-finder-hints";
 import { configureSafetyCompressor, loudnessControlGain } from "@/lib/audio-level";
 import { frequencyFromMidi } from "@/lib/piano-model";
 import { DEFAULT_SOUND_FINDER_SOUND, parseSoundFinderSound, scheduleLegacyTriangleNote, scheduleSoundFinderNote, SOUND_FINDER_SOUND_STORAGE_KEY, SOUND_FINDER_SOUNDS, type SoundFinderSoundId } from "@/lib/sound-finder-voice";
@@ -1414,8 +1414,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     <b className={styles.cueGlyph} aria-hidden="true">{icon}</b>
     <span>{label}{primary ? <em className={styles.nextMove}>Next move</em> : null}</span>
     {/* Before the first try every card says "Play a note to start", with hints on or off. */}
-    <strong>{blind && feedback ? "Hidden" : cue.title}</strong>
-    {(blind && feedback) || cue.body ? <small>{blind && feedback ? "Hints are off in Progress only." : cue.body}</small> : null}
+    <strong>{visibleHintCard(cue, blind, attempts).title}</strong>
+    {visibleHintCard(cue, blind, attempts).body ? <small>{visibleHintCard(cue, blind, attempts).body}</small> : null}
   </article>;
   const pointing = chordCountMismatch || blind ? "neutral" : feedback?.pitchDirection === "higher" ? "up" : feedback?.pitchDirection === "lower" ? "down" : "neutral";
   // The one place that says whether the current sound is found: the centre.

@@ -1790,6 +1790,10 @@
 @media (max-width: 900px) {
   .kioskBar .playRest { display: none; }
 }
+/* The narrowest phones: the word "Play" alone, so it stays inside its button. */
+@media (max-width: 360px) {
+  .kioskBar .kioskPlay > button > span[aria-hidden="true"] { display: none; }
+}
 /* Phone-width kiosk: Play and Reveal share what MIDI and the menu leave,
    side by side and never overlapping. */
 @media (max-width: 480px) {
