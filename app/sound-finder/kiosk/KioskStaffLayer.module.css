@@ -8,20 +8,23 @@
   user-select: none;
 }
 
-/* The idle staff stays in the background; the flash sits over page content
-   with the played notes (z-index 9), so lines and clefs are as bright as the
-   notes. The page staff's own lines step aside (kiosk.css). */
-.baseline { z-index: 0; opacity: .1; }
-.flash { z-index: 9; opacity: 0; }
-.baseline, .flash { color: #f1f3f6; }
+/* The idle staff stays in the background. The flash sits over page content,
+   above the colour wash (z-index 8, later in the page) and under the played
+   notes (z-index 9), so the notes draw on top of the lines. Lines and clefs
+   use one colour and one opacity. The page staff's own lines step aside
+   (kiosk.css). */
+.baseline { z-index: 0; opacity: .2; }
+.flash { z-index: 8; opacity: 0; }
+.baseline, .flash { --kiosk-staff-ink: #f1f3f6; color: var(--kiosk-staff-ink); }
 
-/* Centred on its staff step, about as thick as the clefs' thin strokes. */
+/* Centred on its staff step. Engraved staff lines are about a tenth of a
+   space; these are a little heavier so they read across the room. */
 .line {
   position: absolute;
   top: calc(var(--pitch-staff-middle-c) + var(--pitch-staff-position) * var(--pitch-staff-step-size));
   right: 0;
   left: 0;
-  height: max(1.5px, calc(.1 * var(--pitch-staff-step-size)));
+  height: max(2px, calc(.18 * var(--pitch-staff-step-size)));
   background: currentColor;
   transform: translateY(-50%);
 }

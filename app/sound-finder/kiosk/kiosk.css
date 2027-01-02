@@ -6,6 +6,9 @@
 [data-piano-kiosk] .piano-hud {
   border: 0;
   background: transparent;
+  /* Let the bar and its menu rise above the site-wide colour and note
+     layers (z-index 7–11) instead of sharing one layer with the page. */
+  isolation: auto;
 }
 
 [data-piano-kiosk] .piano-hud.is-ear-search {
@@ -18,32 +21,38 @@
   touch-action: manipulation;
 }
 
+/* One slim bar: the active tool's main controls in the middle slot, then
+   MIDI status and the menu button. Everything else is in the menu. */
 .kiosk-toolbar,
-.kiosk-toolbar nav,
-.kiosk-actions,
 .kiosk-settings header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .kiosk-toolbar {
   position: sticky;
   top: 0;
-  z-index: 20;
-  justify-content: space-between;
+  z-index: 40;
+  min-height: 60px;
   padding-block: 7px;
-  background: var(--background);
+  /* A little of each colour flash still shows through the bar. */
+  background: color-mix(in srgb, var(--background) 84%, transparent);
+  border-bottom: 1px solid var(--line);
 }
 
-.kiosk-toolbar :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary),
+.kiosk-bar-slot { flex: 1; min-width: 0; }
+.kiosk-bar-title { font-size: 1.05rem; font-weight: 600; }
+
+.kiosk-toolbar > button,
+.kiosk-menu :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary),
 .kiosk-settings :is(button, select) {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 46px;
   min-width: 46px;
-  gap: 6px;
+  gap: 8px;
   padding: 0 clamp(9px, 1vw, 16px);
   font-size: .85rem;
   font-weight: 500;
@@ -55,29 +64,59 @@
   white-space: nowrap;
 }
 
-.kiosk-toolbar nav button {
-  background: transparent;
-  border-color: transparent;
-  font-size: clamp(.88rem, 1.19vw, 1.04rem);
-  font-weight: 600;
-}
+.kiosk-toolbar .kiosk-menu-button { padding: 0; }
+.kiosk-menu-button[aria-expanded="true"] { border-color: var(--piano-blue); }
 
-.kiosk-toolbar nav button[aria-current],
-.kiosk-settings header button {
-  background: #a6e6df;
-  color: #0a2026;
-}
-
-.kiosk-actions .kiosk-midi i {
+.kiosk-midi i {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--piano-gold);
 }
 
-.kiosk-actions .kiosk-midi[data-connected="true"] i { background: var(--positive); }
+.kiosk-midi[data-connected="true"] i { background: var(--positive); }
 .kiosk-toolbar :is(button[aria-pressed="true"], button:active, summary:active) { border-color: var(--piano-blue); }
 .kiosk-toolbar :disabled { opacity: .65; cursor: default; }
+
+/* The menu slides in from the right, under the bar. */
+.kiosk-menu {
+  position: fixed;
+  top: 60px;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  width: min(380px, 92vw);
+  padding: 14px 14px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--foreground);
+  background: var(--surface-soft);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: -18px 0 48px rgb(0 0 0 / .5);
+}
+.kiosk-menu[hidden] { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .kiosk-menu:not([hidden]) { animation: kiosk-menu-in 180ms ease-out; }
+  @keyframes kiosk-menu-in { from { transform: translateX(100%); } }
+}
+.kiosk-menu-slot:empty { display: none; }
+.kiosk-menu nav,
+.kiosk-menu .kiosk-actions { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.kiosk-menu :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary) {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 48px;
+  font-size: .95rem;
+}
+.kiosk-menu nav button[aria-current],
+.kiosk-settings header button {
+  background: #a6e6df;
+  color: #0a2026;
+}
+.kiosk-menu .kiosk-actions details > div { position: static; width: auto; max-height: none; margin-top: 8px; }
 
 .kiosk-settings {
   width: min(480px, 94vw);
@@ -105,29 +144,10 @@
 .kiosk-settings input { width: 23px; height: 23px; accent-color: var(--piano-blue); }
 .kiosk-settings select { max-width: 100%; flex: 1 1 55%; }
 
-@media (max-width: 1100px) {
-  .kiosk-actions > button > span { display: none; }
-  .kiosk-toolbar :is(nav button, .kiosk-actions > button, .kiosk-actions > div > button, summary) { padding-inline: 8px; }
-}
-
-@media (max-width: 900px) {
-  .kiosk-toolbar { flex-wrap: wrap; justify-content: center; }
-  .kiosk-toolbar nav { flex: 1 0 100%; justify-content: center; }
-  .kiosk-toolbar nav button { flex: 1; max-width: 190px; }
-  .kiosk-actions > button > span { display: inline; }
-}
-
-@media (min-width: 700px) and (max-width: 900px) {
-  .kiosk-toolbar:has(nav button:only-child) { justify-content: space-between; }
-  .kiosk-toolbar nav:has(button:only-child) { flex-basis: auto; flex-grow: 0; }
-}
-
 @media (max-width: 560px) {
-  .kiosk-toolbar nav { display: grid; grid-template-columns: 1fr 1fr; }
-  .kiosk-toolbar nav button { max-width: none; }
-  .kiosk-actions { flex-wrap: wrap; justify-content: center; }
-  .kiosk-actions > button > span { display: none; }
-  .kiosk-actions details > div { position: fixed; inset: 115px 10px auto auto; max-height: 65dvh; }
+  .kiosk-toolbar { gap: 6px; }
+  .kiosk-toolbar > .kiosk-midi { padding-inline: 10px; font-size: 0; gap: 0; }
+  .kiosk-toolbar > .kiosk-midi i { width: 10px; height: 10px; }
 }
 
 /* Sound Finder draws its own staff lines and vector clefs (KioskStaffLayer),
@@ -136,22 +156,38 @@ body:has(> [data-kiosk-staff-layer]) [data-pitch-staff] > :is(i, span) { visibil
 /* Keep the played note's marker clear of the full-size treble clef. */
 body:has(> [data-kiosk-staff-layer]) { --pitch-staff-note-x: calc(clamp(8px, 3.4vw, 68px) + 13 * var(--pitch-staff-step-size)); }
 
-/* Less colour over Sound Finder: a thin edge band and a slimmer pitch wash,
-   so the hints and chips stay readable through each flash. */
+/* Played notes on the kiosk staff: a notehead one staff space tall, its stem
+   on the head's edge, and ledger lines in the staff's colour and weight. */
+body:has(> [data-kiosk-staff-layer]) [data-quarter-note] {
+  --kiosk-staff-ink: #f1f3f6;
+  --kiosk-line-weight: .18px;
+}
+body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > ellipse { rx: 1.32px; ry: .94px; transform: rotate(-20deg); }
+body:has(> [data-kiosk-staff-layer]) [data-quarter-note][data-stem="up"] > path { d: path("M1.24 -.3V-7"); }
+body:has(> [data-kiosk-staff-layer]) [data-quarter-note][data-stem="down"] > path { d: path("M-1.24 .3V7"); }
+body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > line { stroke: var(--kiosk-staff-ink); stroke-width: var(--kiosk-line-weight); }
+body:has(> [data-kiosk-staff-layer]) [data-pitch-visual="note"] > span > i:not(:last-of-type) {
+  height: max(2px, calc(.18 * var(--pitch-staff-step-size)));
+  background: #f1f3f6;
+}
+
+/* Colour over Sound Finder: edge bands and a pitch wash 1.75 times the area
+   STU-298 left (edges 7% → 12.25% wide, 10% → 17.5% tall; wash 3.5 → 6.125
+   staff steps), still clear of the hints in the middle of the screen. */
 body:has([data-sound-finder="kiosk"]) [data-pitch-visual="edges"] > span {
   background:
     linear-gradient(90deg,
       var(--pitch-glow-color) 0, var(--pitch-glow-color) 3px,
-      var(--edge-glow-middle) 1.6%, var(--edge-glow-tail) 4%, transparent 7%, transparent 93%,
-      var(--edge-glow-tail) 96%, var(--edge-glow-middle) 98.4%,
+      var(--edge-glow-middle) 2.8%, var(--edge-glow-tail) 7%, transparent 12.25%, transparent 87.75%,
+      var(--edge-glow-tail) 93%, var(--edge-glow-middle) 97.2%,
       var(--pitch-glow-color) calc(100% - 3px), var(--pitch-glow-color) 100%),
     linear-gradient(180deg,
       var(--pitch-glow-color) 0, var(--pitch-glow-color) 3px,
-      var(--edge-glow-middle) 2.5%, var(--edge-glow-tail) 6%, transparent 10%, transparent 90%,
-      var(--edge-glow-tail) 94%, var(--edge-glow-middle) 97.5%,
+      var(--edge-glow-middle) 4.375%, var(--edge-glow-tail) 10.5%, transparent 17.5%, transparent 82.5%,
+      var(--edge-glow-tail) 89.5%, var(--edge-glow-middle) 95.625%,
       var(--pitch-glow-color) calc(100% - 3px), var(--pitch-glow-color) 100%);
 }
 body:has([data-sound-finder="kiosk"]) [data-pitch-visual="glow"] > span > i {
-  height: calc(3.5 * var(--pitch-staff-step-size));
+  height: calc(6.125 * var(--pitch-staff-step-size));
   opacity: .5;
 }

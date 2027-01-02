@@ -10,9 +10,9 @@ The startup URL selects the view. Rotating the tablet or changing the screen siz
 
 ## Tablet controls
 
-The kiosk opens in **Interval Glow**, which shows the spacing between notes. Switch to **Sound Finder** for ear search over a hidden score, **Immersion** for the live Resonance Sky or **Absolute Pitch** to practice identifying notes by ear. All four tabs share one MIDI connection.
+The kiosk opens in **Interval Glow**, which shows the spacing between notes. The bar at the top holds the current tool's main controls, the MIDI status and the **Menu** button (☰) on the right. The menu slides in from the right with the four tools, **Hum**, **Visuals**, **Kiosk settings** and **Refresh**. Switch to **Sound Finder** for ear search over a hidden score, **Immersion** for the live Resonance Sky or **Absolute Pitch** to practice identifying notes by ear. All four tabs share one MIDI connection.
 
-To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Kiosk settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
+To keep only Sound Finder visible, open **Sound Finder** and turn on **Menu → Kiosk settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
 
 ## Android tablet
 
@@ -37,11 +37,11 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
    | Start URL | `https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/` |
    | [URL Whitelist](https://www.fully-kiosk.com/docs/en/faq/whitelist) | `https://nathaniel-mahieu.github.io/music-with-no-names/*` |
 
-2. **Test MIDI first.** Open the Start URL online in Fully. Tap **Connect MIDI**, allow access if asked and select the interface under **Kiosk settings → MIDI input** if needed. With the demo off, play a real key. Look for a visual response while charging. Unplug and reconnect MIDI, then play again.
+2. **Test MIDI first.** Open the Start URL online in Fully. Tap **Connect MIDI**, allow access if asked and select the interface under **Menu → Kiosk settings → MIDI input** if needed. With the demo off, play a real key. Look for a visual response while charging. Unplug and reconnect MIDI, then play again.
 
    If a key fails to register, stop here. Try the same URL and cables in [Chrome](https://developer.chrome.com/blog/web-midi-permission-prompt) to help isolate the problem. Fully uses [Android WebView](https://www.fully-kiosk.com/docs/en/faq/badweb) and needs its own MIDI test.
 
-3. **Check offline practice.** Leave idle reload and automatic data clearing off. Let Fully finish caching the page, scripts and styles online. Turn off Wi-Fi, reopen Fully and tap **Refresh**. Unplug MIDI and tap **Demo** in Sound Finder, next to **Settings**. This uses simulated notes. Stop the demo, reconnect MIDI and restore Wi-Fi.
+3. **Check offline practice.** Leave idle reload and automatic data clearing off. Let Fully finish caching the page, scripts and styles online. Turn off Wi-Fi, reopen Fully and tap **Menu → Refresh**. Unplug MIDI, open Sound Finder and tap **Menu → Demo**. This uses simulated notes. Stop the demo, reconnect MIDI and restore Wi-Fi.
 
 4. **Start Fully at boot.** In Fully’s [Settings → Kiosk Mode (PLUS)](https://www.fully-kiosk.com/docs/en/configuration/kiosk-mode), set your own **Kiosk Mode PIN** and keep **Swipe from Left** as the exit gesture. Turn on **Disable Home Button**, **Disable Other Apps** and **Enable Kiosk Mode**. Leave settings, follow the prompts and choose **Fully** as the default Home app.
 
@@ -57,7 +57,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
 
 **Refresh** restarts practice from any tab, in Interval Glow, or in Sound Finder when **Sound Finder only** is on. The kiosk never schedules an automatic reload. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
 
-A fresh session starts with the built-in **Demo piece**, two bars at a time. The heading is the music’s title. **Play phrase to find**, centred at the top, plays the hidden phrase. Sound Finder’s own **Settings** button, next to **Reveal** and **Demo**, opens a panel with window length, target notes, score staff, hints, volume, tempo, chord gather, **Show found notes on the staff** (off by default) and **Change score**. It is separate from the toolbar’s **Kiosk settings**. The left rail shows every bar of the song as a row of chips, with a box around the bars being searched. Found chips fill in and stay grey outside the box. Tap any bar to move the box there and search from it, or use the small dropdown above the bars. Tapping a chip inside the box plays that sound as a hint. With **Show found notes on the staff** on, each staff flash also shows the real notes of the chips found in the box. The staff flash needs **Visuals → Staff flash**. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
+A fresh session starts with the built-in **Demo piece**, two bars at a time. The bar shows the music’s title, **Play phrase to find** in the centre, **Reveal**, the MIDI status and the menu. **Play phrase to find** plays the hidden phrase. **Reveal** opens the exact map under the bar and turns into **Close** in the same place. The menu holds **Reset**, **Demo** and Sound Finder’s own **Settings**, which opens a panel with window length, target notes, score staff, hints, volume, tempo, chord gather, **Show found notes on the staff** (off by default) and **Change score**. It is separate from **Kiosk settings**, lower in the same menu. The left rail shows every bar of the song as a row of chips, with a box around the bars being searched. Found chips fill in and stay grey outside the box. Tap any bar to move the box there and search from it, or use the small dropdown above the bars. Tapping a chip inside the box plays that sound as a hint. With **Show found notes on the staff** on, each staff flash also shows the real notes of the chips found in the box. The staff flash needs **Visuals → Staff flash**. Played notes and the staff stay on screen for about 1.6 seconds. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
 
 ## Lightning iPhone alternative
 

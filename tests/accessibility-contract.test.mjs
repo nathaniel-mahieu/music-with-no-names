@@ -189,7 +189,7 @@ test("tablet kiosk starts in Interval Glow (Sound Finder when solo) with four to
   assert.match(toolbar, /KIOSK_TOOLS = \["ear-search", "immersion", "absolute-pitch", "interval-glow"\]/);
   assert.match(toolbar, /!finderOnly \|\| id === "ear-search"/);
   assert.match(toolbar, /localStorage\.setItem\(ONLY_FINDER/);
-  assert.match(toolbar, /aria-label="Refresh".*onClick=\{\(\) => window\.location\.reload\(\)\}/);
+  assert.match(toolbar, /title="Restart practice" onClick=\{\(\) => window\.location\.reload\(\)\}>[\s\S]*?Refresh/);
   assert.equal((kiosk.concat(toolbar, piano, hud).match(/location\.reload/g) ?? []).length, 1);
   assert.match(hud, /view === "away"\) releaseAudio\(\)/);
   assert.match(hud, /props\.inactive \? "away"/);
@@ -627,7 +627,7 @@ test("Sound Finder keeps slow hidden-target search untimed, bounded, and non-lea
   assert.match(finder, /className=\{styles\.nextMove\}>Next move<\/em>/, "the prioritized cue needs a visible non-color label");
   assert.match(finder, /aria-current=\{primaryCue === "place" \? "step" : undefined\}/, "the prioritized cue needs semantic state as well as styling");
   assert.match(finder, /timelineLandings\.length \? timelineLandings\.map\(\(item\) =>/);
-  assert.match(finder, /revealed \? <section className=\{styles\.revealDrawer\}/);
+  assert.match(finder, /revealed \? <section className=\{cx\(styles\.revealDrawer, kiosk && styles\.kioskReveal\)\}/);
   assert.match(finder, /<RevealedMap[\s\S]*timelineLength=\{timelineTotal\}/, "the exact reveal must retain the canonical phrase width when a selected staff has rests");
   assert.match(finder, /\(slot - \.5\) \/ slotCount \* 100/, "revealed pitches must use canonical timeline slots instead of filtered landing order");
   assert.match(finder, /role="dialog" aria-modal="true"/);

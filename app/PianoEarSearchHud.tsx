@@ -18,6 +18,7 @@ import focus from "./sound-finder/SoundFinder.module.css";
 import { SoundFinderKeys, SoundFinderOptions } from "./sound-finder/SoundFinderControls";
 import { SoundFinderStaff } from "./SoundFinderStaff";
 import { KioskStaffLayer, type FoundStaffSlot } from "./sound-finder/kiosk/KioskStaffLayer";
+import { KIOSK_BAR_SLOT, KIOSK_MENU_CLOSE, KIOSK_MENU_SLOT, KioskSlot } from "./sound-finder/kiosk/KioskToolbar";
 import { usePitchVisuals } from "./PitchVisuals";
 import { orbitStudyDemoProbes } from "@/lib/piano-ear-search-demo";
 import {
@@ -327,7 +328,7 @@ function feedbackAnnouncement(
   return `Probe ${probeOrdinal} received. Next move: ${nextMove} ${matched} of ${total} secure. Timing is not graded.`.replace(/\s+/g, " ").trim();
 }
 
-function RevealedMap({ notes, timelineLength, showConventions, showStaff = false }: { notes: Array<{ notes: number[]; staff?: EarSearchStaff; timelineIndex?: number }>; timelineLength: number; showConventions: boolean; showStaff?: boolean }) {
+function RevealedMap({ notes, timelineLength, showConventions, showStaff = false, explain = true }: { notes: Array<{ notes: number[]; staff?: EarSearchStaff; timelineIndex?: number }>; timelineLength: number; showConventions: boolean; showStaff?: boolean; explain?: boolean }) {
   const all = notes.flatMap((landing) => landing.notes);
   const minimum = Math.min(...all);
   const maximum = Math.max(...all);
@@ -357,7 +358,7 @@ function RevealedMap({ notes, timelineLength, showConventions, showStaff = false
         </article>;
       })}
     </div>
-    <p>This exact map appears only because you chose Reveal. Height is a chromatic semitone ladder, not engraved staff notation.</p>
+    {explain ? <p>This exact map appears only because you chose Reveal. Height is a chromatic semitone ladder, not engraved staff notation.</p> : null}
   </div>;
 }
 
@@ -1166,7 +1167,10 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
         {gathersTexture ? <label title="Time from the first played key, separate from live HUD grouping. Saved for this tab; rhythm is not graded."><span>Chord gather</span><select value={clusterWindow} onChange={(event) => changeGatherWindow(parseEarSearchChordWindow(event.target.value))}>{EAR_SEARCH_CHORD_WINDOWS.map((windowMs) => <option key={windowMs} value={windowMs}>{windowMs === 300 ? "Close" : windowMs === 600 ? "Forgiving" : "Slow build"} · {windowMs} ms</option>)}</select></label> : null}
   </>;
   const exactMap = <>
-      {revealed ? <section className={styles.revealDrawer} role="dialog" aria-modal="true" aria-labelledby="ear-search-reveal-title" onKeyDown={handleRevealKeyDown}><header><div><span>Chosen disclosure · after listening</span><h4 id="ear-search-reveal-title">Connect the remembered sound to exact semitone places.</h4></div><button ref={revealCloseRef} type="button" onClick={() => closeReveal()}>Close exact map</button></header><RevealedMap notes={searchLandings.map((landing) => ({ ...landing, timelineIndex: (timelineLandings.find((item) => item.id === landing.id)?.timelineIndex ?? 0) + 1 }))} timelineLength={timelineTotal} showConventions={showConventions} showStaff /></section> : null}
+      {revealed ? <section className={cx(styles.revealDrawer, kiosk && styles.kioskReveal)} role={kiosk ? "region" : "dialog"} aria-modal={kiosk ? undefined : true} aria-labelledby="ear-search-reveal-title" onKeyDown={handleRevealKeyDown}>{kiosk
+        // The kiosk's Reveal button turns into Close in the same place, so the map needs no header of its own.
+        ? <h4 id="ear-search-reveal-title" className="sr-only">Exact map</h4>
+        : <header><div><span>Chosen disclosure · after listening</span><h4 id="ear-search-reveal-title">Connect the remembered sound to exact semitone places.</h4></div><button ref={revealCloseRef} type="button" onClick={() => closeReveal()}>Close exact map</button></header>}<RevealedMap notes={searchLandings.map((landing) => ({ ...landing, timelineIndex: (timelineLandings.find((item) => item.id === landing.id)?.timelineIndex ?? 0) + 1 }))} timelineLength={timelineTotal} showConventions={showConventions} showStaff explain={!kiosk} /></section> : null}
   </>;
   const announcements = <>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{hintsPaused ? `Capture paused. Resume hints to update feedback. ${matched} of ${total} landings remain secure.` : gathering ? gatherSummary : listeningOnly && visiblePhase === "complete" ? tooDense ? `Full frame heard. ${targetLandings.length} attacks exceed the ${EAR_SEARCH_MAX_LANDINGS}-attack search limit; choose a shorter frame.` : "Full frame heard. This selected staff has no new attack to search." : feedbackAnnouncement(feedback, matched, total, Boolean(evaluation?.complete), visiblePhase, hintMode, evaluation?.probeCount ?? 0, primaryCue)}{twoHand && !hintsPaused && visiblePhase !== "complete" ? ` ${handCueVerb}: ${staffLabel(currentStaff)}. Pitch remains hidden.` : ""}</p>
@@ -1194,7 +1198,9 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       ? "Each time the staff flashes, it shows the real notes of the sounds you have found."
       : "Turn on Staff flash in Visuals to see the staff."}</small></span>
   </label>;
-  const revealButton = <button ref={revealButtonRef} type="button" className={styles.revealButton} disabled={visiblePhase === "playing" || !searchLandings.length} aria-pressed={revealed} onClick={() => revealed ? closeReveal(false) : setRevealed(true)}>{revealed ? "Hide exact map" : kiosk ? "Reveal" : "Reveal exact map"}</button>;
+  const revealButton = <button ref={revealButtonRef} type="button" className={styles.revealButton} disabled={visiblePhase === "playing" || !searchLandings.length} aria-pressed={revealed}
+    onKeyDown={(event) => { if (revealed && event.key === "Escape") { event.preventDefault(); closeReveal(false); } }}
+    onClick={() => revealed ? closeReveal(false) : setRevealed(true)}>{revealed ? kiosk ? "Close" : "Hide exact map" : kiosk ? "Reveal" : "Reveal exact map"}</button>;
 
   const demoControls = <>
       {evaluation?.complete ? <button type="button" className={styles.listenButton} onClick={() => {
@@ -1394,31 +1400,37 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
   const foundSlots: FoundStaffSlot[] = searchLandings.map((landing, index) => ({ id: landing.id, notes: index < matched ? landing.notes : null }));
 
   return <section className={cx(styles.shell, twoHand && styles.twoHandShell)} aria-labelledby="ear-search-title" data-phase={visiblePhase} data-mode={mode} data-capture-paused={frozen} data-demo={isDemo || undefined} data-sound-finder={kiosk ? "kiosk" : undefined}>
-    {kiosk ? <KioskStaffLayer slots={foundSlots} showFound={showFoundNotes} /> : null}
-    {isDemo ? <header className={styles.demoHeader}>
-      <div className={styles.identity}><span>{kiosk ? "Visual demo" : "Sound Finder · Visual demo"}</span><h3 id="ear-search-title">{compact ? scoreTitle : imported.title}</h3></div>
-      {demoControls}
-    </header> : <header className={cx(styles.commandDeck, kiosk && styles.kioskDeck)}>
-      {kiosk ? <div className={styles.identity}><h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3></div>
-      : <div className={styles.identity}><span>{twoHand ? "Sound Finder · two-staff path" : "Sound Finder · untimed score phrase"}</span><h3 id="ear-search-title" title={`${imported.title} · ${imported.fileName}`}>{imported.title}</h3><p title="Start numbers mark fixed half-bar positions. Changing the window length keeps the same starting point.">Start {chunk ? formatEarSearchFrameStart(chunk) : "—"} · {timeSpanLabel(timeSpan)} window{clippedAtScoreEnd ? " · ends at score end" : ""} · {twoHand ? "staff route visible · pitch locked" : "pitch locked · pending staff hidden"}</p>{scorePicker}</div>}
-      {kiosk ? null : searchControls}
-      {kiosk ? <>
-        {/* The one main action, centred at the top. */}
+    {kiosk ? <KioskStaffLayer slots={foundSlots} showFound={showFoundNotes} hidden={revealed} /> : null}
+    {/* Kiosk: the title, the main action and Reveal share the toolbar's one
+        slim bar; Reset, Demo and Settings sit in its menu. */}
+    {kiosk && isDemo ? <KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>
+      <div className={styles.identity}><span>Visual demo</span><h3 id="ear-search-title">{scoreTitle}</h3></div>
+      <div className={styles.kioskPlay}>{demoControls}</div>
+    </div></KioskSlot> : kiosk ? <>
+      <KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>
+        <div className={styles.identity}><h3 id="ear-search-title" title={builtInScore ? undefined : scoreTitle}>{scoreTitle}</h3></div>
         <div className={styles.kioskPlay}>
           {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}><span aria-hidden="true">■</span>Stop</button>
             : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}><span aria-hidden="true">▶</span>Play phrase to find</button>}
         </div>
-        <div className={styles.transport}>
-          {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset"}</button> : null}
-          {revealButton}
-          {demoButton}
-          <FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div>{foundNotesToggle}<div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings>
-        </div>
-      </> : <div className={styles.transport}>
+        {revealButton}
+      </div></KioskSlot>
+      <KioskSlot slot={KIOSK_MENU_SLOT}><div className={styles.kioskMenuTools} role="group" aria-label="Sound Finder">
+        {visiblePhase !== "playing" && !listeningOnly ? <button type="button" {...KIOSK_MENU_CLOSE} onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset"}</button> : null}
+        <span {...KIOSK_MENU_CLOSE}>{demoButton}</span>
+        <FinderSettings>{searchControls}<div className={styles.controls}>{soundControls}</div>{foundNotesToggle}<div className={styles.settingsScore}><span title={builtInScore ? undefined : scoreTitle}>Score · {scoreTitle}</span>{scorePicker}</div></FinderSettings>
+      </div></KioskSlot>
+    </> : isDemo ? <header className={styles.demoHeader}>
+      <div className={styles.identity}><span>{kiosk ? "Visual demo" : "Sound Finder · Visual demo"}</span><h3 id="ear-search-title">{compact ? scoreTitle : imported.title}</h3></div>
+      {demoControls}
+    </header> : <header className={styles.commandDeck}>
+      <div className={styles.identity}><span>{twoHand ? "Sound Finder · two-staff path" : "Sound Finder · untimed score phrase"}</span><h3 id="ear-search-title" title={`${imported.title} · ${imported.fileName}`}>{imported.title}</h3><p title="Start numbers mark fixed half-bar positions. Changing the window length keeps the same starting point.">Start {chunk ? formatEarSearchFrameStart(chunk) : "—"} · {timeSpanLabel(timeSpan)} window{clippedAtScoreEnd ? " · ends at score end" : ""} · {twoHand ? "staff route visible · pitch locked" : "pitch locked · pending staff hidden"}</p>{scorePicker}</div>
+      {searchControls}
+      <div className={styles.transport}>
         {frameStepper}
         {visiblePhase === "playing" ? <button type="button" className={styles.stopButton} onClick={stopReferenceAndProbe}>Stop</button> : <button type="button" className={styles.listenButton} disabled={!chunk || !referencePlan || referencePlan.totalDurationMs <= 0} onClick={() => void playReference()}>{hasHeard ? "Hear whole frame again" : "Hear hidden phrase"}</button>}
         {visiblePhase !== "playing" && !listeningOnly ? <button type="button" onClick={resetSearch}>{evaluation?.complete ? "Practice again" : "Reset probes"}</button> : null}
-      </div>}
+      </div>
     </header>}
 
     {fileState === "loading" || fileState === "error" ? <p className={styles.scoreImportNotice} role={fileState === "error" ? "alert" : "status"}>{fileNotice}</p> : null}

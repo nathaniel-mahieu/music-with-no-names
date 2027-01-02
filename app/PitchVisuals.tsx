@@ -29,7 +29,12 @@ type PitchVisualContextValue = {
   suppressHumForReference: (durationMs: number) => void;
   /** Hear each staff flash as it starts, so a page can draw its own marks on it. */
   subscribeStaffFlash: (listener: (notes: readonly number[]) => void) => () => void;
+  /** How long a played note and its staff stay on screen. A page may hold them longer. */
+  setNoteHoldScale: (scale: number) => void;
 };
+/** A played note and its staff flash last this long at scale 1 (330 ms with reduced motion). */
+export const NOTE_FLASH_MS = 820;
+export const NOTE_FLASH_REDUCED_MS = 330;
 const PitchVisualContext = createContext<PitchVisualContextValue | null>(null);
 
 // Saved visual settings, read from storage once on the client and then kept in
@@ -85,6 +90,10 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
   const midiInputRef = useRef<MidiVisualInput | null>(null);
   const suppressHumUntilRef = useRef(0);
   const staffFlashListenersRef = useRef(new Set<(notes: readonly number[]) => void>());
+  const noteHoldScaleRef = useRef(1);
+  const setNoteHoldScale = useCallback((scale: number) => {
+    noteHoldScaleRef.current = Number.isFinite(scale) && scale > 0 ? scale : 1;
+  }, []);
   const subscribeStaffFlash = useCallback((listener: (notes: readonly number[]) => void) => {
     staffFlashListenersRef.current.add(listener);
     return () => { staffFlashListenersRef.current.delete(listener); };
@@ -175,13 +184,14 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     };
     // Keep the written note and tapered spike solid while the softer wash
     // recedes. Only the final fifth of the cue fades; reduced motion is solid.
+    const hold = noteHoldScaleRef.current;
     const animateMarker = (element: Element | null | undefined) => {
       if (!element?.animate) return;
       element.getAnimations().forEach((animation) => animation.cancel());
       const frames = reducedMotion
         ? [{ opacity: 1 }, { opacity: 1 }]
         : [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }];
-      element.animate(frames, { duration: reducedMotion ? 330 : 820, easing: "linear" });
+      element.animate(frames, { duration: (reducedMotion ? NOTE_FLASH_REDUCED_MS : NOTE_FLASH_MS) * hold, easing: "linear" });
     };
     const staffMode = current.mode === "staff";
     if (current.glowFlash) {
@@ -259,7 +269,7 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     midiCleanupRef.current = () => input.removeEventListener?.("midimessage", onMessage);
   }, [flashNotes]);
 
-  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash]);
+  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, setNoteHoldScale }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, setNoteHoldScale]);
   const staffFlashVisible = settings.mode === "staff" && settings.staffFlash;
   return <PitchVisualContext.Provider value={value}>
     <SiteHumMonitor isTrainerReferencePlaying={isTrainerReferencePlaying} onListeningChange={setHumListening}>
