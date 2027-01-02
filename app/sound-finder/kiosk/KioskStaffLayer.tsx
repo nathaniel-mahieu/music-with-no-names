@@ -44,6 +44,12 @@ export function KioskStaffLayer({ slots, showFound, hidden = false }: { slots: r
     return () => setNoteHoldScale(1);
   }, [setNoteHoldScale]);
 
+  // A Visuals change clears the page's flashes mid-note; clear ours with them,
+  // so no ledger or staff flash outlives its note.
+  useEffect(() => {
+    for (const ref of [flashRef, ledgerRef]) ref.current?.getAnimations?.({ subtree: true }).forEach((animation) => animation.cancel());
+  }, [settings]);
+
   useEffect(() => {
     if (!visible) return;
     return subscribeStaffFlash(() => {
