@@ -31,6 +31,8 @@ type PitchVisualContextValue = {
   subscribeStaffFlash: (listener: (notes: readonly number[]) => void) => () => void;
   /** Hear each note-marker flash as it starts (staff layout with Tapered note flash on). */
   subscribeNoteFlash: (listener: (notes: readonly number[]) => void) => () => void;
+  /** Called whenever the page clears its flashes (tab change, hidden trial, settings), so layers outside the provider clear with it. */
+  subscribeClearFlashes: (listener: () => void) => () => void;
   /** How long a played note and its staff stay on screen. A page may hold them longer. */
   setNoteHoldScale: (scale: number) => void;
 };
@@ -105,6 +107,11 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     staffFlashListenersRef.current.add(listener);
     return () => { staffFlashListenersRef.current.delete(listener); };
   }, []);
+  const clearListenersRef = useRef(new Set<() => void>());
+  const subscribeClearFlashes = useCallback((listener: () => void) => {
+    clearListenersRef.current.add(listener);
+    return () => { clearListenersRef.current.delete(listener); };
+  }, []);
 
   const suppressHumForReference = useCallback((durationMs: number) => {
     if (Number.isFinite(durationMs) && durationMs > 0) {
@@ -120,6 +127,7 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     }
     nameAnimationsRef.current.clear();
     for (const label of Array.from(nameRef.current?.children ?? [])) (label as HTMLElement).hidden = true;
+    clearListenersRef.current.forEach((listener) => listener());
   }, []);
 
   const subscribeSettings = useCallback((onChange: () => void) => {
@@ -281,7 +289,7 @@ export function PitchVisualProvider({ children }: { children: ReactNode }) {
     midiCleanupRef.current = () => input.removeEventListener?.("midimessage", onMessage);
   }, [flashNotes]);
 
-  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, subscribeNoteFlash, setNoteHoldScale }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, subscribeNoteFlash, setNoteHoldScale]);
+  const value = useMemo(() => ({ settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, subscribeNoteFlash, subscribeClearFlashes, setNoteHoldScale }), [settings, setSettings, flashNotes, clearFlashes, setPianoActive, rememberMidiInput, suppressHumForReference, subscribeStaffFlash, subscribeNoteFlash, subscribeClearFlashes, setNoteHoldScale]);
   const staffFlashVisible = settings.mode === "staff" && settings.staffFlash;
   return <PitchVisualContext.Provider value={value}>
     <SiteHumMonitor isTrainerReferencePlaying={isTrainerReferencePlaying} onListeningChange={setHumListening}>
