@@ -70,6 +70,10 @@ On 2027-01-02, Chromium at 1920 × 1200 with simulated MIDI 64 showed why the sh
 
 The local Pages build at `0b09d67` matched those measurements. In Sound Finder, replaying a phrase after one find kept the progress marker but brought back three start prompts and an Interval hint in **Progress only**. The [browser checks](BACKLOG.md#now) cover both stopping the replay and letting it finish. [STU-333]
 
+### Kiosk layout review of PR #21
+
+In local Chromium, [PR #21](https://github.com/nathaniel-mahieu/music-with-no-names/pull/21) at `3088599` fit Interval Glow on one 1024 × 600 screen. At 640 × 480 and 800 × 1280 the page still fit, but the ring measured 0 px high. At 640 × 480, **Play** started below the screen and **Hum** and **Connect MIDI** covered most of **Exit demo** after the last guess. Both 24-tone cold checks worked. Only the round without feedback added a history entry. These are [browser checks](BACKLOG.md#now) on a review build. [STU-340]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
