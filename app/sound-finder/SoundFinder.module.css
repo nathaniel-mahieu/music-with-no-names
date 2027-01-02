@@ -142,7 +142,7 @@
 .feedback button { margin-top: 6px; }
 .phrase { min-width: 0; }
 .status { font-weight: 600; font-size: .84rem; }
-.status span { margin-right: auto; }
+.status { justify-content: flex-end; }
 .status button, .keyBar button {
   border: 0;
   background: transparent;

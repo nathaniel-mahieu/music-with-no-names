@@ -21,13 +21,19 @@ test("Sound Finder hints say plainly what to try next", () => {
   assert.equal(intervalHint(feedback([64], [67], [60]), 1).title, "Wider");
   assert.equal(intervalHint(feedback([69], [67], [60]), 1).title, "Narrower");
   assert.equal(intervalHint(feedback([57], [67], [60]), 1).title, "Go the other way");
-  assert.equal(intervalHint(null, 0).title, "Find the first note");
+  assert.equal(intervalHint(feedback([62], [60]), 0).title, "Not yet");
   assert.equal(chordHint(feedback([60, 76], [60, 64, 67])).title, "Add a note");
   assert.equal(chordHint(feedback([60, 64, 67, 72], [60, 64, 67])).title, "Use fewer notes");
   assert.equal(chordHint(feedback([60, 67, 76], [60, 64, 67])).title, "Right family, move notes");
   assert.equal(chordHint(feedback([60, 62, 64], [60, 64, 67])).title, "Spread wider");
   assert.equal(scaleHint(feedback([61], [60])).title, "Outside the key");
   assert.equal(scaleHint(feedback([62], [60])).title, "In the key");
+});
+
+test("every card's first-screen instruction is Play a note to start, and nothing more", () => {
+  for (const hint of [octaveHint(null), directionHint(null), intervalHint(null, 0), chordHint(null), scaleHint(null)]) {
+    assert.deepEqual({ ...hint }, { title: "Play a note to start", body: "" });
+  }
 });
 
 test("Sound Finder hints never mention the optional reference or the clock", () => {

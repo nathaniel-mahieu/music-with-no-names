@@ -1594,9 +1594,8 @@
   border-right: 1px solid var(--ear-line);
   background: linear-gradient(180deg, rgba(12, 17, 28, .7), rgba(6, 9, 16, .54));
 }
-.songHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-inline: 4px; }
+.songHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-inline: 4px; }
 .songHead span { color: var(--ear-muted); font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
-.songHead strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
 .songBars {
   flex: 1;
   display: grid;
@@ -1728,18 +1727,25 @@
   :global([data-piano-kiosk]) .stage.kioskStage { grid-template-columns: minmax(260px, 1fr) minmax(0, 3.4fr); }
   :global([data-piano-kiosk]) .kioskStage .songRail { contain: size; overflow: hidden; }
   :global([data-piano-kiosk]) .kioskStage .compassField { grid-template-rows: auto minmax(0, 1fr) auto; }
-  :global([data-piano-kiosk]) .kioskCompass { grid-template-columns: minmax(0, 1fr) clamp(110px, 9vw, 150px) minmax(0, 1fr); gap: 14px; padding: 14px; }
-  :global([data-piano-kiosk]) .kioskCompass article { align-content: center; gap: 8px; padding: 18px 22px; border-color: rgba(206, 220, 244, .08); }
+  /* Smaller tiles, grouped round the centre instead of filling the stage. */
+  :global([data-piano-kiosk]) .kioskCompass {
+    grid-template-columns: clamp(220px, 19vw, 320px) clamp(130px, 11vw, 180px) clamp(220px, 19vw, 320px);
+    grid-template-rows: clamp(170px, 15vw, 240px) clamp(170px, 15vw, 240px);
+    place-content: center;
+    gap: clamp(14px, 1.6vw, 26px);
+    padding: 14px;
+  }
+  :global([data-piano-kiosk]) .kioskCompass article { align-content: center; gap: 6px; padding: 16px 18px; border-color: rgba(206, 220, 244, .08); }
   :global([data-piano-kiosk]) .kioskCompass article > span { font-size: .84rem; letter-spacing: .1em; }
-  :global([data-piano-kiosk]) .kioskCompass article strong { font-size: clamp(1.25rem, 2vw, 1.9rem); line-height: 1.15; }
-  :global([data-piano-kiosk]) .kioskCompass article small { max-width: 34ch; color: #b4bfd0; font-size: clamp(.86rem, 1.05vw, 1rem); line-height: 1.4; }
+  :global([data-piano-kiosk]) .kioskCompass article strong { font-size: clamp(1.1rem, 1.55vw, 1.55rem); line-height: 1.15; }
+  :global([data-piano-kiosk]) .kioskCompass article small { max-width: 30ch; color: #b4bfd0; font-size: clamp(.82rem, .95vw, .95rem); line-height: 1.35; }
   :global([data-piano-kiosk]) .kioskCompass .placeChannel small,
   :global([data-piano-kiosk]) .kioskCompass .intervalChannel small { justify-self: end; }
-  :global([data-piano-kiosk]) .kioskCompass .cueGlyph { font-size: clamp(1.6rem, 2.6vw, 2.4rem); }
+  :global([data-piano-kiosk]) .kioskCompass .cueGlyph { font-size: clamp(2.4rem, 3vw, 3.1rem); }
   :global([data-piano-kiosk]) .kioskCompass article[data-tertiary] { opacity: 1; }
-  :global([data-piano-kiosk]) .kioskCompass .soundCore b { font-size: .9rem; letter-spacing: .1em; }
-  :global([data-piano-kiosk]) .kioskCompass::before { inset: 50% 6%; }
-  :global([data-piano-kiosk]) .kioskCompass::after { inset: 6% 50%; }
+  :global([data-piano-kiosk]) .kioskCompass .soundCore b { font-size: 1.05rem; letter-spacing: .08em; }
+  :global([data-piano-kiosk]) .kioskCompass::before,
+  :global([data-piano-kiosk]) .kioskCompass::after { display: none; }
 }
 
 @media (min-width: 640px) and (max-width: 900px) {
@@ -1771,6 +1777,7 @@
   white-space: nowrap;
 }
 .kioskPlay > button > span { font-size: .8em; }
+.kioskPlay > button > .playLabel { font-size: 1em; }
 @media (max-width: 760px) {
   .kioskBar { grid-template-columns: auto minmax(0, 1fr); }
   .kioskBar .identity { display: none; }
@@ -1785,6 +1792,8 @@
   .kioskBar .kioskPlay { min-width: 0; }
   .kioskBar .kioskPlay > button { min-width: 0; max-width: 100%; gap: 6px; padding-inline: 10px; font-size: .84rem; }
   .kioskBar > .revealButton { padding-inline: 10px; font-size: .84rem; }
+  /* Hum shares the bar, so the main action says just "Play" here. */
+  .kioskBar .playRest { display: none; }
 }
 
 /* Kiosk menu: Reset, Demo and Settings, one per row, above the tool list. */
@@ -1807,3 +1816,82 @@
 /* While the map is open it sits over the staff and colour flashes; the bar
    (z-index 40) stays above it. */
 :global([data-piano-kiosk]) .shell:has(.kioskReveal) { z-index: 30; }
+
+/* Kiosk hints (STU-321). Icons are drawn, one shape per card. */
+.hintIcon { display: block; width: 1em; height: 1em; overflow: visible; }
+.hintIcon text { font-size: 13px; }
+.kioskCompass .cueGlyph { line-height: 1; text-shadow: none; filter: drop-shadow(0 0 10px color-mix(in srgb, currentColor 45%, transparent)); }
+.kioskCompass .placeChannel .cueGlyph,
+.kioskCompass .intervalChannel .cueGlyph { justify-self: end; }
+.kioskCompass .collectionChannel .cueGlyph { font-size: inherit; }
+:global([data-piano-kiosk]) .kioskCompass .collectionChannel .cueGlyph { font-size: clamp(2.4rem, 3vw, 3.1rem); }
+.hintIcon[data-icon="direction"] g { transition: transform 260ms ease; transform-origin: 24px 24px; }
+
+/* The tiles breathe slowly, a little out of step with each other. */
+.kioskCompass article {
+  animation: hintBreathe 7.2s ease-in-out infinite;
+  will-change: transform;
+}
+.kioskCompass .directionChannel { animation-delay: -1.8s; }
+.kioskCompass .intervalChannel { animation-delay: -3.6s; }
+.kioskCompass .collectionChannel { animation-delay: -5.4s; }
+@keyframes hintBreathe {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.025); filter: brightness(1.12); }
+}
+
+/* A find: every card flashes green and fades back over about two seconds.
+   Two names let each new find restart the animation. */
+.kioskCompass article[data-found-flash="a"] { animation: hintFoundA 2s ease-out, hintBreathe 7.2s ease-in-out infinite; }
+.kioskCompass article[data-found-flash="b"] { animation: hintFoundB 2s ease-out, hintBreathe 7.2s ease-in-out infinite; }
+@keyframes hintFoundA {
+  0%, 18% { border-color: rgba(114, 230, 160, .85); background-color: rgba(64, 196, 120, .34); box-shadow: 0 0 40px rgba(94, 220, 140, .35); }
+}
+@keyframes hintFoundB {
+  0%, 18% { border-color: rgba(114, 230, 160, .85); background-color: rgba(64, 196, 120, .34); box-shadow: 0 0 40px rgba(94, 220, 140, .35); }
+}
+
+/* The centre: a soft glow instead of a target, and the one place that says
+   whether the current sound is found. */
+.kioskCompass .soundCore {
+  width: 100%;
+  border: 0;
+  --core-tint: 150, 185, 235;
+  --core-strength: .16;
+  /* A soft glow inside a blurred ring: no hard circles, nothing to aim at. */
+  background:
+    radial-gradient(circle, rgba(var(--core-tint), calc(var(--core-strength) * 1.2)) 0, transparent 44%),
+    radial-gradient(circle, transparent 46%, rgba(var(--core-tint), var(--core-strength)) 57%, transparent 69%);
+  box-shadow: none;
+  color: var(--ear-ink);
+  gap: 2px;
+  align-content: center;
+  transition: background 400ms ease, color 400ms ease;
+}
+.kioskCompass .soundCore b { color: inherit; text-transform: none; font-weight: 850; }
+:global([data-piano-kiosk]) .kioskCompass .soundCore b { font-size: clamp(1.1rem, 1.35vw, 1.5rem); letter-spacing: 0; }
+.kioskCompass .soundCore[data-found-state="not-found"] { color: #c3cad6; }
+.kioskCompass .soundCore:is([data-found-state="found"], [data-found-state="all-found"]) {
+  --core-tint: 94, 220, 140;
+  --core-strength: .38;
+  color: #8ff0b4;
+}
+.kioskCompass .soundCore[data-found-state="listening"] {
+  --core-tint: 255, 209, 122;
+  --core-strength: .24;
+  color: var(--ear-gold);
+}
+.kioskCompass .soundCore[data-found-flash="a"] { animation: coreFoundA 2s ease-out; }
+.kioskCompass .soundCore[data-found-flash="b"] { animation: coreFoundB 2s ease-out; }
+@keyframes coreFoundA { 0%, 15% { scale: 1.18; filter: brightness(1.6); } }
+@keyframes coreFoundB { 0%, 15% { scale: 1.18; filter: brightness(1.6); } }
+.shell[data-phase="playing"] .kioskCompass .soundCore,
+.shell[data-phase="complete"] .kioskCompass .soundCore { border: 0; box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kioskCompass article, .kioskCompass .soundCore { animation: none !important; }
+}
+@media (forced-colors: active) {
+  .kioskCompass .soundCore { border: 2px solid CanvasText; }
+  .kioskCompass .soundCore:is([data-found-state="found"], [data-found-state="all-found"]) { border-color: Highlight; }
+}

@@ -7,7 +7,7 @@ _The Chief of Staff ranked these items on 2027-01-01 after the board answered ST
 1. **Kiosk hardware test on the real tablet.** — Board
    The Galaxy Tab A11+ should open only this site at boot, with no remote management or subscription. The [local Fully trial](sound-finder-tablet.md#startup-and-recovery) is for the owner to run before any purchase. Check real MIDI while charging, unplug and reconnect, offline **Refresh** and the visual demo. Restart with the piano attached and check automatic launch, Home, Recents, a real key and PIN exit.
 
-   In **Sound Finder**, open **Menu → Visuals**. Use **Staff-positioned** with all four flashes on. Play C6 and E6 together (MIDI 84 and 88). Switch **Glow flash** off while the notes are visible. The notes and their ledger lines should disappear together. Play the chord again with Glow off. Both notes should appear over their ledger lines. Restore the original settings.
+   In **Sound Finder**, open **Menu → Visuals**. Use **Staff-positioned** with all four flashes on. Play C6 and E6 together (MIDI 84 and 88). Switch **Glow flash** off while the notes are visible. The notes and their ledger lines should disappear together. Play the chord again with Glow off. Both notes should appear over their ledger lines. Restore the original settings. In **Interval Glow**, play a chord: the staff lines should stay as bright as the clefs until the notes fade (STU-321).
 
    *All eight [kiosk checks](BRIEF.md#what-done-means) are open.* Record pass or fail for each and file an Eng issue for every failure. No device changes or purchases are approved.
 2. ~~**Make `pnpm lint` pass.**~~ — Eng — **Done 2027-01-01** in PR #4 (`573140f`). Item 4 now depends only on CI setup.
