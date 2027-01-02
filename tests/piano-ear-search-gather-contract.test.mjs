@@ -195,7 +195,7 @@ test("kiosk exact map: Reveal turns into Close in the same place, with no explan
   assert.match(source, /\{revealed \? kiosk \? "Close" : "Hide exact map" : kiosk \? "Reveal" : "Reveal exact map"\}/);
   assert.match(source, /explain=\{!kiosk\}/, "the kiosk map drops the explanatory paragraph");
   assert.match(source, /\{explain \? <p>This exact map appears only because you chose Reveal/, "the main lab keeps it");
-  assert.match(css, /\.kioskReveal \{\s*inset: 66px 10px 10px;/, "the map opens under the bar, so Close stays where Reveal was");
+  assert.match(css, /\.kioskReveal \{[^}]*inset: calc\(var\(--kiosk-bar-h, 61px\) \+ 5px\) 10px 10px;/, "the map opens under the bar, so Close stays where Reveal was");
 });
 
 test("kiosk staff lines flash in the same layer and colour as the clefs", async () => {

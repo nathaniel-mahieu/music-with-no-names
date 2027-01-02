@@ -1755,8 +1755,25 @@
 }
 
 @media (min-width: 640px) and (max-width: 900px) {
-  :global([data-piano-kiosk]) .stage.kioskStage { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(min-content, 1.6fr) minmax(200px, 1fr); }
-  :global([data-piano-kiosk]) .kioskStage .songRail { grid-row: 2; border-right: 0; border-top: 1px solid var(--ear-line); }
+  /* Stacked: a compact rail on top (Play and the title side by side, the
+     first two bars below), so Play and the first bar show before any
+     scrolling, then the hint cards. */
+  :global([data-piano-kiosk]) .stage.kioskStage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  :global([data-piano-kiosk]) .kioskStage .songRail {
+    grid-row: 1;
+    contain: none;
+    display: grid;
+    grid-template-columns: minmax(200px, auto) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 14px;
+    padding: 10px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ear-line);
+  }
+  :global([data-piano-kiosk]) .kioskStage .songRail > :is(.songBars, .songFoot) { grid-column: 1 / -1; }
+  :global([data-piano-kiosk]) .kioskStage .songRail > .songBars { max-height: 104px; }
+  :global([data-piano-kiosk]) .kioskStage .compassField { grid-row: 2; }
+  :global([data-piano-kiosk]) .kioskCompass { grid-template-rows: repeat(2, minmax(110px, clamp(130px, 15vw, 200px))); }
 }
 
 /* Kiosk bar: the score title, the main action centred, then Reveal. The
@@ -1772,6 +1789,11 @@
 .kioskBar .identity h3 { margin: 0; font-size: 1.05rem; }
 .kioskBar .kioskPlay { grid-column: 2; }
 .kioskBar.kioskBarReveal { display: flex; justify-content: flex-end; }
+/* Demo in the kiosk bar: the tab names the tool, so only the two demo
+   actions show, each a full tap target that can shrink but never overlap. */
+.kioskBar.kioskBarDemo { display: flex; justify-content: flex-end; }
+.kioskBarDemo .kioskPlay { min-width: 0; }
+.kioskBarDemo .kioskPlay > button { flex: 0 1 auto; min-width: 0; padding-inline: 14px; font-size: .9rem; }
 .kioskBar > .revealButton { grid-column: 3; justify-self: end; width: auto; min-height: 46px; padding-inline: 18px; font-weight: 700; }
 .kioskPlay { display: flex; justify-content: center; gap: 8px; }
 .kioskPlay > button {
@@ -1823,7 +1845,8 @@
 /* The kiosk's exact map opens under the bar, so Reveal turns into Close in
    the same place and the menu stays reachable. */
 .kioskReveal {
-  inset: 66px 10px 10px;
+  /* Just under the bar, one or two rows tall, so Close stays where Reveal was. */
+  inset: calc(var(--kiosk-bar-h, 61px) + 5px) 10px 10px;
   grid-template-rows: minmax(0, 1fr);
   background: #080b13;
 }

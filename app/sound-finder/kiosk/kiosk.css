@@ -1,4 +1,7 @@
 [data-piano-kiosk] {
+  /* The bar's height with its border. At 900 px and below the tabs take a
+     row of their own, so the bar is two rows tall. */
+  --kiosk-bar-h: 61px;
   min-height: 100dvh;
   padding: 0 10px 8px;
 }
@@ -42,7 +45,6 @@
 }
 
 .kiosk-bar-slot { flex: 1; min-width: 0; }
-.kiosk-bar-slot:empty { flex: 1 1 0; }
 
 /* The four tools as tabs at the left of the bar. The open tool is filled. */
 .kiosk-tabs {
@@ -70,7 +72,20 @@
 .kiosk-tabs button:not([aria-current]):active { background: var(--surface); }
 .kiosk-tabs button:focus-visible { outline: 2px solid var(--piano-blue); outline-offset: 1px; }
 .kiosk-tab-short { display: none; }
-@media (max-width: 960px) {
+/* Short names where the single bar is tight. */
+@media (min-width: 901px) and (max-width: 1100px) {
+  .kiosk-tab-long { display: none; }
+  .kiosk-tab-short { display: inline; }
+}
+/* At 900 px and below the tabs fill the first row, the tool's controls,
+   Hum, MIDI and the menu the second, so nothing overlaps or runs offscreen. */
+@media (max-width: 900px) {
+  [data-piano-kiosk] { --kiosk-bar-h: 113px; }
+  .kiosk-toolbar { flex-wrap: wrap; row-gap: 6px; }
+  .kiosk-tabs { flex: 1 0 100%; }
+  .kiosk-tabs button { flex: 1 1 0; min-width: 0; padding-inline: 6px; }
+}
+@media (max-width: 560px) {
   .kiosk-tab-long { display: none; }
   .kiosk-tab-short { display: inline; }
 }
@@ -123,7 +138,7 @@
 /* The menu slides in from the right, under the bar. */
 .kiosk-menu {
   position: fixed;
-  top: 60px;
+  top: var(--kiosk-bar-h);
   right: 0;
   bottom: 0;
   z-index: 21;

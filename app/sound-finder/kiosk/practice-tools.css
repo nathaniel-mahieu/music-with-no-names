@@ -30,13 +30,18 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto auto;
-  /* 61 px bar with its border, 8 px page padding below. */
-  height: calc(100dvh - 69px);
+  /* The bar, then 8 px page padding below. */
+  height: calc(100dvh - var(--kiosk-bar-h, 61px) - 8px);
   background: transparent;
 }
+/* Explicit rows: the keyboard comes first in the markup, but the ring must
+   take the flexible row, or its absolutely placed SVG collapses to 0 px. */
+[data-piano-kiosk] .is-kiosk .interval-glow-stage { grid-row: 1; }
+[data-piano-kiosk] .is-kiosk .interval-glow-readings { grid-row: 2; }
+[data-piano-kiosk] .is-kiosk .interval-keyboard-horizon { grid-row: 3; }
 [data-piano-kiosk] .is-kiosk .interval-glow-stage {
+  min-height: 180px;
   width: 100%;
-  min-height: 0;
   padding: 0;
 }
 /* The ring scales to the row's height, centred, never past the keyboard. */
@@ -79,7 +84,7 @@
     border: 1px solid rgba(225, 231, 246, .1);
     border-radius: 12px;
   }
-  [data-piano-kiosk] .is-kiosk .interval-keyboard-horizon { grid-column: 1 / -1; }
+  [data-piano-kiosk] .is-kiosk .interval-keyboard-horizon { grid-row: 2; grid-column: 1 / -1; }
 }
 
 /* The bloom model, moved to the kiosk menu. */

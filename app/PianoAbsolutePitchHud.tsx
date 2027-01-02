@@ -49,11 +49,16 @@ type PianoAbsolutePitchHudProps = {
 };
 
 const MODES: { id: Mode; label: string }[] = [
-  { id: "cold", label: "Cold check · no feedback" },
-  { id: "cold-feedback", label: "Cold check · feedback" },
+  { id: "cold", label: "Cold check" },
   { id: "practice", label: "Recall practice" },
   { id: "explore", label: "Color wheel" },
   { id: "anchor", label: "Hum an anchor" },
+];
+/** The kiosk offers the cold check twice: without feedback (the baseline) and with it. */
+const KIOSK_MODES: { id: Mode; label: string }[] = [
+  { id: "cold", label: "Cold check · no feedback" },
+  { id: "cold-feedback", label: "Cold check · feedback" },
+  ...MODES.slice(1),
 ];
 const HISTORY_KEY = ABSOLUTE_PITCH_COLD_HISTORY_STORAGE_KEY;
 const LEVELS_KEY = "piano-absolute-pitch-practice-levels-v1";
@@ -316,14 +321,14 @@ export function PianoAbsolutePitchHud({ onPlayTone, onStopTone, kiosk }: PianoAb
     </header>}
 
     <div className={styles.modes} role="group" aria-label="Absolute pitch exercises">
-      {MODES.map(({ id, label }) => <button key={id} type="button" aria-pressed={id === mode}
+      {(kiosk ? KIOSK_MODES : MODES).map(({ id, label }) => <button key={id} type="button" aria-pressed={id === mode}
         onClick={() => selectMode(id)}>{label}</button>)}
     </div>
 
     {isColdMode(mode) || mode === "practice" ? <div className={styles.stage}>
       <section className={styles.instructions} aria-label={mode === "cold" ? "Cold check setup" : mode === "cold-feedback" ? "Cold check with feedback setup" : "Recall practice setup"}>
         <h4>{mode === "cold" ? "Listen before you warm up" : mode === "cold-feedback" ? "Check, then see each answer" : "Learn a note by ear"}</h4>
-        {mode === "cold" ? <p>Name 24 tones, each heard once. No color and no answers until the end.</p>
+        {mode === "cold" ? <p>{kiosk ? "Name 24 tones, each heard once. No color and no answers until the end." : "Identify 24 tones across two sounds. You hear each tone once, with no color or answer feedback. Try the check before playing anything today."}</p>
           : mode === "cold-feedback" ? <p>The same 24 tones. After each answer you see the note and its color. These rounds stay out of your cold check history.</p> : <>
           <p>Practice {practiceNames} across octaves 3–5. Nearby pitches sharpen the distinction. Get at least 80% and recognize each target to add another note.</p>
           {targetSelect}

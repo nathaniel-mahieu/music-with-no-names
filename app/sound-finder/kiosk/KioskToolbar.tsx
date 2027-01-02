@@ -39,6 +39,12 @@ export function KioskSlot({ slot, children }: { slot: typeof KIOSK_BAR_SLOT | ty
   return target ? createPortal(children, target) : null;
 }
 
+/** The accessible name always contains the visible text, long or short
+    (WCAG 2.5.3): "Immersion Sky" for the Sky tab, the full name otherwise. */
+export function tabName(id: Tool, label: string) {
+  return label.includes(SHORT_LABELS[id]) ? label : `${label} ${SHORT_LABELS[id]}`;
+}
+
 export function readKioskFinderOnly() {
   try { return window.localStorage.getItem(ONLY_FINDER) === "1"; }
   catch { return false; /* Kiosk navigation also works without browser storage. */ }
@@ -111,7 +117,7 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
         Hum, MIDI and the menu. With Sound Finder only on, the tabs step aside. */}
     {finderOnly ? null : <nav className="kiosk-tabs" aria-label="Practice tools">
       {TAB_ORDER.map((id) => tools.find((tool) => tool.id === id)).map((tool) => tool && <button
-        key={tool.id} type="button" aria-label={tool.label} aria-current={tool.id === active ? "page" : undefined}
+        key={tool.id} type="button" aria-label={tabName(tool.id, tool.label)} aria-current={tool.id === active ? "page" : undefined}
         onClick={() => { if (tool.id !== active) onSelect(tool.id); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }}
       ><span className="kiosk-tab-long">{tool.label}</span><span className="kiosk-tab-short">{SHORT_LABELS[tool.id]}</span></button>)}
     </nav>}

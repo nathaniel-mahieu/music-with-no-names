@@ -1446,8 +1446,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
     {/* Kiosk: Reveal sits in the toolbar's one slim bar, Play phrase to find
         and the title head the song rail, and Reset, Demo and Settings sit in
         the menu. */}
-    {kiosk && isDemo ? <KioskSlot slot={KIOSK_BAR_SLOT}><div className={styles.kioskBar}>
-      <div className={styles.identity}><span>Visual demo</span><h3 id="ear-search-title">{scoreTitle}</h3></div>
+    {kiosk && isDemo ? <KioskSlot slot={KIOSK_BAR_SLOT}><div className={cx(styles.kioskBar, styles.kioskBarDemo)}>
+      <h3 className="sr-only" id="ear-search-title">Visual demo · {scoreTitle}</h3>
       <div className={styles.kioskPlay}>{demoControls}</div>
     </div></KioskSlot> : kiosk ? <>
       <KioskSlot slot={KIOSK_BAR_SLOT}><div className={cx(styles.kioskBar, styles.kioskBarReveal)}>{revealButton}</div></KioskSlot>
