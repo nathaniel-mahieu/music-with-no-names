@@ -5,8 +5,8 @@ _Ranked. Last updated 2027-01-01 by Chief of Staff, after the board's answers on
 ## Now
 
 1. **Kiosk hardware test on the real tablet.** — Board
-   Follow `docs/sound-finder-tablet.md` steps 2–5 on the Galaxy Tab A11+ with the hub, charger and piano: boot launch, charging with MIDI attached, MIDI unplug and reconnect, offline Refresh, visual demo.
-   *Done when:* each of the eight kiosk criteria in `docs/BRIEF.md` is marked pass or fail, and every failure is filed as an Eng issue.
+   The Galaxy Tab A11+ should open only this site at boot, with no remote management or subscription. The [local Fully trial](sound-finder-tablet.md#startup-and-recovery) is for the owner to run before any purchase. Check real MIDI while charging, unplug and reconnect, offline **Refresh** and the visual demo. Restart with the piano attached and check automatic launch, Home, Recents, a real key and PIN exit.
+   *All eight [kiosk checks](BRIEF.md#what-done-means) are open.* Record pass or fail for each and file an Eng issue for every failure. No device changes or purchases are approved.
 2. ~~**Make `pnpm lint` pass.**~~ — Eng — **Done 2027-01-01** in PR #4 (`573140f`). Item 4 now depends only on CI setup.
    Fix 4 React-hooks errors: `app/PitchVisuals.tsx:93`, `app/useColorTexturePlayback.ts:249` and `:298`, `app/useHumMonitor.ts:56`.
    *Done when:* `pnpm lint` exits 0 with no rules disabled, and `pnpm verify` still passes.
