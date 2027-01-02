@@ -12,7 +12,7 @@ The startup URL selects the view. Rotating the tablet or changing the screen siz
 
 The kiosk always opens in **Sound Finder**. Switch to **Immersion** for the live Resonance Sky, **Absolute Pitch** to practice identifying notes by ear or **Interval Glow** to see the spacing between notes. All four tabs share one MIDI connection.
 
-To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Settings → Sound Finder only**. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. To restrict access to other apps, use the managed device setup below.
+To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Settings → Sound Finder only**. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
 
 ## Android tablet
 
@@ -24,20 +24,40 @@ USB-C PD charger ──────────► PD-IN        ┐
 USB-C MIDI device ─────────► USB-C DATA   ┘
 ```
 
-If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/products/archive/ca1000/), the piano has round 5-pin MIDI sockets. An existing USB-C MIDI interface goes straight into **USB-C DATA**. If you need an interface, the [CME U2MIDI Pro](https://www.cme-pro.com/u2midi-pro-usb-to-midi-cable/) plugs into a USB-A data port on the same hub. Put its white **TO MIDI OUT** plug into the middle jack on the piano and set the computer selector to **MIDI**. Leave the black plug unplugged. See the [Kawai manual, page 74](https://kawaius.com/wp-content/uploads/2019/04/Kawai-CA1000-CA1200-Digital-Piano-Manual.pdf#page=78).
+If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/products/archive/ca1000/), the piano has round 5-pin MIDI sockets. An existing USB-C MIDI interface goes straight into **USB-C DATA**. If you need an interface, the [CME U2MIDI Pro](https://www.cme-pro.com/u2midi-pro-usb-to-midi-cable/) plugs into a USB-A data port on the same hub. Put its white **TO MIDI OUT** plug into the middle jack on the piano and set the computer selector to **MIDI**. Leave the black plug unplugged. See the [Kawai manual, page 74](https://www.kawai.co.uk/service/ca1200_1000_en.pdf#page=78).
 
 ## Startup and recovery
 
-1. Open the GitHub Pages kiosk using the full address, including the final slash.
+**Try Fully before paying.** The goal is to open only this site at boot, without a subscription or remote management. Fully is untested on this tablet and piano. Only the owner should run this trial or buy a license.
 
-   `https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/`
+1. **Set up locally.** Finish normal Samsung setup without enrollment. Install [Fully Kiosk Browser & Lockdown](https://play.google.com/store/apps/details?id=de.ozerov.fully) by Fully Factory Kiosk Solutions. PLUS features are free to try with a watermark. Leave Fully Cloud and Remote Admin off. Swipe in from the left and open **Settings → Web Content Settings**. Keep the final slash and star as shown.
 
-2. For automatic launch, set up the new tablet as a managed dedicated device during its initial setup. [ManageEngine Mobile Device Manager Plus](https://www.manageengine.com/mobile-device-management/free-mobile-device-management-software.html) offers a free edition. Use its [Android Chrome kiosk instructions](https://www.manageengine.com/mobile-device-management/articles/chrome-kiosk-mode.html) to deploy Chrome. Prefer the [Android Enterprise web app kiosk configuration](https://developers.google.com/android/management/policies/dedicated-devices) with the kiosk URL as the full-screen web app and Chrome installed. Keep idle reload and browser-data clearing disabled. If restricting URLs, allow the kiosk path including its worker, and the site's `/music-with-no-names/assets/` files. If you want **Change score**, allow the Android document picker.
-3. Open the published kiosk online in the managed browser. Tap **Connect MIDI** and [allow MIDI access in Chrome](https://developer.chrome.com/blog/web-midi-permission-prompt). If several inputs appear, choose your interface under **Settings → MIDI input**. Sound Finder plays the listening examples. Your instrument supplies the piano sound. Tap **Show visual demo** to watch the compass respond without a MIDI device.
-4. Before mounting, reboot with the power and MIDI leads attached. Confirm the site opens without waiting for an unlock, the tablet charges and playing a note produces visual feedback. Also try unplugging and reconnecting MIDI. The exact Anker/tablet pairing needs a hardware test. [LAVA's compatibility table, note 11](https://lavalink.com/lavasimulcharge/nsync-compatibility/) reports that the same tablet sometimes requires reconnection on a different dock after boot.
-5. Allow the GitHub Pages build to finish saving the kiosk page, scripts and styles during the online visit. Turn off Wi-Fi, tap **Refresh** and try **Show visual demo** again. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
+   | Field | Value |
+   | --- | --- |
+   | Start URL | `https://nathaniel-mahieu.github.io/music-with-no-names/sound-finder/kiosk/` |
+   | [URL Whitelist](https://www.fully-kiosk.com/docs/en/faq/whitelist) | `https://nathaniel-mahieu.github.io/music-with-no-names/*` |
 
-**Refresh** restarts practice in Sound Finder from any tab. The kiosk never schedules an automatic reload. A fresh session starts with Orbit Study. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
+2. **Test MIDI first.** Open the Start URL online in Fully. Tap **Connect MIDI**, allow access if asked and select the interface under **Settings → MIDI input** if needed. With the demo off, play a real key. Look for a visual response while charging. Unplug and reconnect MIDI, then play again.
+
+   If a key fails to register, stop here. Try the same URL and cables in [Chrome](https://developer.chrome.com/blog/web-midi-permission-prompt) to help isolate the problem. Fully uses [Android WebView](https://www.fully-kiosk.com/docs/en/faq/badweb) and needs its own MIDI test.
+
+3. **Check offline practice.** Leave idle reload and automatic data clearing off. Let Fully finish caching the page, scripts and styles online. Turn off Wi-Fi, reopen Fully and tap **Refresh**. Unplug MIDI and try **Show visual demo**. This uses simulated notes. Stop the demo, reconnect MIDI and restore Wi-Fi.
+
+4. **Start Fully at boot.** In Fully’s [Settings → Kiosk Mode (PLUS)](https://www.fully-kiosk.com/docs/en/configuration/kiosk-mode), set your own **Kiosk Mode PIN** and keep **Swipe from Left** as the exit gesture. Turn on **Disable Home Button**, **Disable Other Apps** and **Enable Kiosk Mode**. Leave settings, follow the prompts and choose **Fully** as the default Home app.
+
+   [To exit](https://www.fully-kiosk.com/docs/en/faq/exit), pause at the left edge, swipe right and enter your PIN. To end the trial, turn off **Enable Kiosk Mode** in Fully’s settings and follow the prompts.
+
+5. **Restart before buying or mounting.** Leave power and MIDI attached. Check that Sound Finder opens without an unlock, Home and Recents keep you in Fully, the tablet charges and a real key still registers. Try **Change score** to check the Android file picker. Test the PIN exit. Only consider a [one-time Fully PLUS Single license](https://www.fully-kiosk.com/docs/en/legal/fully-plus-license) if the trial works.
+
+**Android limits.** [Android 12 and later](https://www.fully-kiosk.com/docs/en/faq/android12) may still expose Quick Settings or Recents. This setup offers no security guarantee. Fully [cannot bypass Android’s unlock at boot](https://www.fully-kiosk.com/docs/en/faq/screenlock). On a dedicated tablet without personal data, [Samsung’s **Settings → Lock screen and AOD → Screen lock type → None**](https://www.samsung.com/us/support/answer/ANS10001343/), if available, trades device-level screen protection for hands-free startup. The kiosk PIN only controls exit from Fully.
+
+### Recovery
+
+**Missing MIDI.** Sound Finder plays the listening examples. Your instrument supplies the piano sound. If MIDI disappears after boot, try reconnecting it. [LAVA’s compatibility table, note 11](https://lavalink.com/lavasimulcharge/nsync-compatibility/) reports this on a different dock. The Anker pairing still needs a real test.
+
+**Refresh** restarts practice in Sound Finder from any tab. The kiosk never schedules an automatic reload. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
+
+A fresh session starts with Orbit Study. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
 
 ## Lightning iPhone alternative
 

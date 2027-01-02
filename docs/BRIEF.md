@@ -56,7 +56,9 @@ Being exploratory, the project is done when Nathaniel says so. The one concrete 
 7. The visual demo runs without a MIDI device.
 8. The desktop Piano Lab and the phone Sound Finder still work on their own URLs.
 
-**Shipped software vs. tablet setup.** `7b8aa91` ships the software: the kiosk, phone and desktop routes, the offline service worker, the visual demo, the **Sound Finder only** setting and manual Refresh. Pages deployed it; the three URLs and the service worker return HTTP 200. Several criteria also depend on setup that is not software, all in `docs/sound-finder-tablet.md`: boot launch needs the tablet enrolled as a managed dedicated Android device (step 2, criterion 1); MIDI needs a first online visit and Chrome's MIDI permission (step 3, criterion 4); offline start needs that visit to finish saving the cache (step 5, criterion 5). None of the eight has been checked on the real tablet. Progress across tool switches (6) and the independent desktop and phone routes (8) also still need a hands-on check.
+**Local startup.** The owner wants the tablet to open only this site at boot, without enrollment, remote management or a subscription. [Fully Kiosk Browser & Lockdown](sound-finder-tablet.md#startup-and-recovery) is a candidate pending a real test. Only the owner operates the tablet or pays for a license. No device changes or purchases are approved.
+
+**All eight checks remain open.** Pages serves the three views and the offline service worker shipped in `7b8aa91`. Only vendor instructions have been checked for the local setup. Test a real key while charging, let the first online visit finish caching in Fully, then check offline practice and restart with the piano attached. Android may still require an unlock.
 
 ## Current health (verified 2027-01-01 at `7b8aa91`)
 
