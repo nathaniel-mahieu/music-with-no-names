@@ -3,13 +3,17 @@
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { NOTE_FLASH_MS, NOTE_FLASH_REDUCED_MS, usePitchVisuals } from "../../PitchVisuals";
-import { GRAND_STAFF_LINES } from "@/lib/piano-pitch-staff";
+import { GRAND_STAFF_LINES, pitchStaffLedgerSteps } from "@/lib/piano-pitch-staff";
 import { StaffChordGlyphs, StaffClefs } from "../../SoundFinderStaff";
 import styles from "./KioskStaffLayer.module.css";
 
 const subscribeNothing = () => () => {};
 /** Kiosk notes, their staff and found chords stay on screen twice as long (820 ms → 1640 ms). */
 export const KIOSK_NOTE_HOLD_SCALE = 2;
+
+// Every key that needs ledger lines, with the steps they sit on.
+const LEDGERED_NOTES = Array.from({ length: 128 }, (_, midi) => ({ midi, steps: pitchStaffLedgerSteps(midi) }))
+  .filter(({ steps }) => steps.length);
 
 /** One window slot on the staff: its place in the window and, once found, its notes. */
 export type FoundStaffSlot = { id: string; notes: readonly number[] | null };
@@ -26,6 +30,7 @@ export type FoundStaffSlot = { id: string; notes: readonly number[] | null };
 export function KioskStaffLayer({ slots, showFound, hidden = false }: { slots: readonly FoundStaffSlot[]; showFound: boolean; hidden?: boolean }) {
   const { settings, subscribeStaffFlash, setNoteHoldScale } = usePitchVisuals();
   const flashRef = useRef<HTMLDivElement | null>(null);
+  const ledgerRef = useRef<HTMLDivElement | null>(null);
   // The portal needs document.body, so it only renders after hydration.
   const mounted = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const visible = settings.mode === "staff" && settings.staffFlash;
@@ -37,13 +42,21 @@ export function KioskStaffLayer({ slots, showFound, hidden = false }: { slots: r
 
   useEffect(() => {
     if (!visible) return;
-    return subscribeStaffFlash(() => {
+    return subscribeStaffFlash((notes) => {
       const layer = flashRef.current;
       if (!layer?.animate) return;
-      layer.getAnimations().forEach((animation) => animation.cancel());
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      layer.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }],
-        { duration: (reduced ? NOTE_FLASH_REDUCED_MS : NOTE_FLASH_MS) * KIOSK_NOTE_HOLD_SCALE, easing: "linear" });
+      const frames = reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 1, offset: .8 }, { opacity: 0 }];
+      const timing = { duration: (reduced ? NOTE_FLASH_REDUCED_MS : NOTE_FLASH_MS) * KIOSK_NOTE_HOLD_SCALE, easing: "linear" };
+      layer.getAnimations().forEach((animation) => animation.cancel());
+      layer.animate(frames, timing);
+      // Each note's ledger lines last exactly as long as that note's marker.
+      for (const note of notes) {
+        const ledgers = ledgerRef.current?.querySelector(`[data-ledger-note="${note}"]`);
+        if (!ledgers?.animate) continue;
+        ledgers.getAnimations().forEach((animation) => animation.cancel());
+        ledgers.animate(frames, timing);
+      }
     });
   }, [subscribeStaffFlash, visible]);
 
@@ -58,6 +71,16 @@ export function KioskStaffLayer({ slots, showFound, hidden = false }: { slots: r
     <div className={styles.baseline} data-kiosk-staff-layer="" aria-hidden="true">{clefs}</div>
     <div ref={flashRef} className={styles.flash} aria-hidden="true">
       {clefs}
+      {/* Ledger lines of the played notes, drawn here under every notehead and
+          tapered note instead of inside each note (kiosk.css hides those). */}
+      <div ref={ledgerRef}>
+        {LEDGERED_NOTES.map(({ midi, steps }) => <span key={midi} className={styles.ledgers} data-ledger-note={midi}>
+          {steps.flatMap((step) => [
+            <i key={`h${step}`} className={styles.ledgerAtHead} style={{ "--pitch-staff-position": step } as CSSProperties} />,
+            <i key={`t${step}`} className={styles.ledgerAtTaper} style={{ "--pitch-staff-position": step } as CSSProperties} />,
+          ])}
+        </span>)}
+      </div>
       {showFound ? slots.map((slot, index) => slot.notes?.length ? <svg key={slot.id} className={styles.chord} viewBox="-6 -24 12 48"
         style={{ left: `${24 + (index + .5) * 70 / Math.max(1, slots.length)}%` }}><StaffChordGlyphs notes={slot.notes} /></svg> : null) : null}
     </div>

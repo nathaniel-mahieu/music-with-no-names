@@ -29,6 +29,22 @@
   transform: translateY(-50%);
 }
 
+/* Ledger lines: at the played note (page note x) and under its tapered note
+   (centre), as wide and thick as the note's own ledgers were. Hidden until
+   their note plays. */
+.ledgers { position: absolute; inset: 0; opacity: 0; }
+.ledgerAtHead,
+.ledgerAtTaper {
+  position: absolute;
+  top: calc(var(--pitch-staff-middle-c) + var(--pitch-staff-position) * var(--pitch-staff-step-size));
+  width: calc(3.2 * var(--pitch-staff-step-size));
+  height: max(2px, calc(.18 * var(--pitch-staff-step-size)));
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+.ledgerAtHead { left: var(--pitch-staff-note-x); }
+.ledgerAtTaper { left: 50%; }
+
 .clefs {
   position: absolute;
   top: calc(var(--pitch-staff-middle-c) - 14 * var(--pitch-staff-step-size));

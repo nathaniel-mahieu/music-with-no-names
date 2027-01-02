@@ -145,7 +145,9 @@ function FinderSettings({ children }: { children: ReactNode }) {
   }, [open]);
   useEffect(() => {
     if (!open) return;
-    const closeOutside = (event: PointerEvent) => {
+    // Close on click, not pointerdown: collapsing first would move the row
+    // the person is tapping (for example a tool in the kiosk menu).
+    const closeOutside = (event: MouseEvent) => {
       if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -153,10 +155,10 @@ function FinderSettings({ children }: { children: ReactNode }) {
       setOpen(false);
       buttonRef.current?.focus();
     };
-    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("click", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("click", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [open]);
@@ -519,7 +521,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
       closeReveal();
       return;
     }
-    if (event.key !== "Tab") return;
+    // Only a modal map traps Tab. The kiosk map sits under the bar's Close button.
+    if (event.key !== "Tab" || event.currentTarget.getAttribute("role") !== "dialog") return;
     const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
       'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     ));
@@ -1446,7 +1449,8 @@ function EarSearchSession({ events: liveEvents, activeNotes, showConventions, fr
         </div> : null}
       </div>}
 
-      <div className={cx(styles.stage, kiosk && styles.kioskStage)}>
+      {/* The kiosk map leaves the bar usable, so only what it covers goes inert. */}
+      <div className={cx(styles.stage, kiosk && styles.kioskStage)} inert={kiosk && revealed ? true : undefined}>
         {kiosk ? songRail : <aside className={cx(styles.memoryRail, styles.memoryRailDense, twoHand && styles.twoHandMemory)} aria-label={twoHand ? "Two-staff hidden phrase memory" : "Hidden phrase memory"} data-density="dense">
           <div><span>{twoHand ? "Two-staff route" : "Shared score clock"}</span><strong>{listeningOnly ? tooDense ? `${targetLandings.length} attacks · listening only` : "No new attack · listening only" : `${matched} / ${total} attacks found`}</strong>{kiosk ? null : <small><>{twoHand ? "↑ upper · ↓ lower · ↕ both together · — rest. Pitch stays hidden." : `${timelineTotal} written attack${timelineTotal === 1 ? "" : "s"}${staffRestCount ? ` · ${staffRestCount} rest${staffRestCount === 1 ? "" : "s"} in this layer` : ""} · ${restSpanCount} silence span${restSpanCount === 1 ? "" : "s"}. Staff appears only after a find.`} Select ▶ for an attack ear hint. Gold ↗ or n/m is a future echo, never credit.</></small>}{!targetLandings.length ? <small role="status">This frame has no new attack in the {practiceHand === "right" ? "upper" : practiceHand === "left" ? "lower" : "selected"} staff. Hear its holds and rests on the unchanged score clock.</small> : tooDense ? <small role="status">This frame exceeds the {EAR_SEARCH_MAX_LANDINGS}-attack search limit. Hear it intact, then choose a shorter time frame for probing.</small> : null}{twoHand ? <div className={styles.handTotals}>
             <span data-staff="upper" role="progressbar" aria-label="Upper staff landings caught" aria-valuemin={0} aria-valuemax={handProgress.upper.total} aria-valuenow={handProgress.upper.caught}><b>U</b><em>upper</em><strong>{handProgress.upper.caught}/{handProgress.upper.total}</strong></span>

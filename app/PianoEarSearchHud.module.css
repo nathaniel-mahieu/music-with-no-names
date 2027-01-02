@@ -1778,6 +1778,14 @@
   .kioskBar .kioskPlay > button { padding-inline: 14px; }
   .kioskBar > .revealButton { grid-column: 2; }
 }
+/* Phone-width kiosk: Play and Reveal share what MIDI and the menu leave,
+   side by side and never overlapping. */
+@media (max-width: 480px) {
+  .kioskBar { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .kioskBar .kioskPlay { min-width: 0; }
+  .kioskBar .kioskPlay > button { min-width: 0; max-width: 100%; gap: 6px; padding-inline: 10px; font-size: .84rem; }
+  .kioskBar > .revealButton { padding-inline: 10px; font-size: .84rem; }
+}
 
 /* Kiosk menu: Reset, Demo and Settings, one per row, above the tool list. */
 .kioskMenuTools { display: grid; gap: 8px; }

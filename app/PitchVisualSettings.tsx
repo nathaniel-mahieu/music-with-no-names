@@ -19,7 +19,9 @@ export function PitchVisualSettingsMenu() {
   const allOff = !settings.glowFlash && !settings.noteFlash && !settings.staffFlash && !settings.nameFlash;
 
   useEffect(() => {
-    const closeOutside = (event: PointerEvent) => {
+    // Close on click, not pointerdown, so the row under the tap stays put
+    // until its own action fires.
+    const closeOutside = (event: MouseEvent) => {
       const details = detailsRef.current;
       if (details?.open && event.target instanceof Node && !details.contains(event.target)) {
         details.open = false;
@@ -31,10 +33,10 @@ export function PitchVisualSettingsMenu() {
       details.open = false;
       details.querySelector("summary")?.focus();
     };
-    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("click", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
     return () => {
-      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("click", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, []);

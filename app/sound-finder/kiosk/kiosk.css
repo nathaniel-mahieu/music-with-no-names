@@ -156,20 +156,15 @@ body:has(> [data-kiosk-staff-layer]) [data-pitch-staff] > :is(i, span) { visibil
 /* Keep the played note's marker clear of the full-size treble clef. */
 body:has(> [data-kiosk-staff-layer]) { --pitch-staff-note-x: calc(clamp(8px, 3.4vw, 68px) + 13 * var(--pitch-staff-step-size)); }
 
-/* Played notes on the kiosk staff: a notehead one staff space tall, its stem
-   on the head's edge, and ledger lines in the staff's colour and weight. */
-body:has(> [data-kiosk-staff-layer]) [data-quarter-note] {
-  --kiosk-staff-ink: #f1f3f6;
-  --kiosk-line-weight: .18px;
-}
+/* Played notes on the kiosk staff: a notehead one staff space tall and its
+   stem on the head's edge. Ledger lines move to the kiosk staff layer, under
+   every note, so one note's ledger never crosses another note's head or
+   tapered note. */
 body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > ellipse { rx: 1.32px; ry: .94px; transform: rotate(-20deg); }
 body:has(> [data-kiosk-staff-layer]) [data-quarter-note][data-stem="up"] > path { d: path("M1.24 -.3V-7"); }
 body:has(> [data-kiosk-staff-layer]) [data-quarter-note][data-stem="down"] > path { d: path("M-1.24 .3V7"); }
-body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > line { stroke: var(--kiosk-staff-ink); stroke-width: var(--kiosk-line-weight); }
-body:has(> [data-kiosk-staff-layer]) [data-pitch-visual="note"] > span > i:not(:last-of-type) {
-  height: max(2px, calc(.18 * var(--pitch-staff-step-size)));
-  background: #f1f3f6;
-}
+body:has(> [data-kiosk-staff-layer]) [data-quarter-note] > line,
+body:has(> [data-kiosk-staff-layer]) [data-pitch-visual="note"] > span > i:not(:last-of-type) { display: none; }
 
 /* Colour over Sound Finder: edge bands and a pitch wash 1.75 times the area
    STU-298 left (edges 7% → 12.25% wide, 10% → 17.5% tall; wash 3.5 → 6.125

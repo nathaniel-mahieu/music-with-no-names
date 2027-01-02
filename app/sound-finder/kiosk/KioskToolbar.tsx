@@ -42,7 +42,6 @@ export function readKioskFinderOnly() {
 
 export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCapture, children }: ToolbarProps) {
   const settings = useRef<HTMLDialogElement>(null);
-  const rootRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -61,8 +60,12 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
     if (!menuOpen) return;
     const focus = window.setTimeout(() => menuRef.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }), 0);
     const closeOutside = (event: PointerEvent) => {
-      // The Kiosk settings dialog opens in the top layer but lives in the toolbar.
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setMenuOpen(false);
+      // Taps on the bar (Reveal, Play) close the menu too; only the panel, its
+      // button and the Kiosk settings dialog keep it open.
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if ([menuRef, menuButtonRef, settings].some((ref) => ref.current?.contains(target))) return;
+      setMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       // An open dropdown inside the menu closes first.
@@ -99,7 +102,7 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
     : connected ? "Your instrument supplies the sound. MIDI supplies note and pedal data." : midi.status;
   const openSettings = () => { setMenuOpen(false); settings.current?.showModal(); };
   const activeLabel = tools.find(({ id }) => id === active)?.label ?? "";
-  return <header ref={rootRef} className="kiosk-toolbar">
+  return <header className="kiosk-toolbar">
     <h1 className="sr-only" id="piano-workspace-title">Piano practice</h1>
     {/* One slim bar: the active tool's main controls, MIDI and the menu. */}
     <div id={KIOSK_BAR_SLOT} className="kiosk-bar-slot" data-tool={active}>
