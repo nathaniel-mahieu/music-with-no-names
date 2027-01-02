@@ -70,6 +70,10 @@ After [PR #18](https://github.com/nathaniel-mahieu/music-with-no-names/pull/18) 
 
 In **Sound Finder → Progress only**, all four cards read **Hidden** after a find and a miss. They kept that label through both **Stop** and full playback. The first chip stayed filled at 1 and 2 tries. A miss on the first try also kept the hints hidden. **Reset** restored four start prompts and 0 tries. **Play** fit its button at 320 px with MIDI connected and unavailable. See the [browser checks](BACKLOG.md#now) for the steps. The eight tablet checks remain open. [STU-333, STU-338]
 
+### Kiosk layout review of PR #21
+
+In local Chromium, [PR #21](https://github.com/nathaniel-mahieu/music-with-no-names/pull/21) at `3088599` fit Interval Glow on one 1024 × 600 screen. At 640 × 480 and 800 × 1280 the page still fit, but the ring measured 0 px high. At 640 × 480, **Play** started below the screen and **Hum** and **Connect MIDI** covered most of **Exit demo** after the last guess. Both 24-tone cold checks worked. Only the round without feedback added a history entry. These are [browser checks](BACKLOG.md#now) on a review build. [STU-340]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
