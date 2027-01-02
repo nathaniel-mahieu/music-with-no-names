@@ -174,7 +174,7 @@ test("Sound Finder staff view keeps attempts separate from the hidden score and 
   assert.match(finder, /revealed && <section[\s\S]*?landing\.notes\.map\(midiLabel\)/);
 });
 
-test("tablet kiosk starts in the original Sound Finder with four tools, optional solo mode and manual refresh", async () => {
+test("tablet kiosk starts in Interval Glow (Sound Finder when solo) with four tools, optional solo mode and manual refresh", async () => {
   const [page, kiosk, toolbar, piano, hud] = await Promise.all(
     ["sound-finder/kiosk/page", "sound-finder/kiosk/PianoKiosk", "sound-finder/kiosk/KioskToolbar", "PianoLab", "PianoEarSearchHud"]
       .map((component) => readFile(new URL(`../app/${component}.tsx`, import.meta.url), "utf8")),
@@ -182,7 +182,9 @@ test("tablet kiosk starts in the original Sound Finder with four tools, optional
   assert.match(page, /<PianoKiosk cacheShell/);
   assert.match(kiosk, /<PianoLab kiosk/);
   assert.match(kiosk, /serviceWorker\.register\("\.\/sw\.js"\)/);
-  assert.match(piano, /useState<FocusLens>\(kiosk \? "ear-search" : "explore"\)/);
+  assert.match(piano, /useState<FocusLens>\(kiosk \? "interval-glow" : "explore"\)/);
+  assert.match(piano, /if \(readKioskFinderOnly\(\)\) setFocusLens\("ear-search"\)/);
+  assert.match(toolbar, /setFinderOnly\(readKioskFinderOnly\(\)\)/);
   assert.match(piano, /kiosk \|\| focusLens === "scale-quality" \|\| isPitchTrainerFocus \? null/);
   assert.match(toolbar, /KIOSK_TOOLS = \["ear-search", "immersion", "absolute-pitch", "interval-glow"\]/);
   assert.match(toolbar, /!finderOnly \|\| id === "ear-search"/);

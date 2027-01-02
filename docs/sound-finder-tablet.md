@@ -6,13 +6,13 @@ The startup URL selects the view. Rotating the tablet or changing the screen siz
 | --- | --- |
 | `?lab=piano&pianoLens=ear-search` | Original Piano Lab, full Sound Finder controls and compass |
 | `sound-finder/` | Grand staff and listening practice with optional touch keys |
-| `sound-finder/kiosk/` | Original Piano Lab with four practice tabs, starting in Sound Finder |
+| `sound-finder/kiosk/` | Original Piano Lab with four practice tabs, starting in Interval Glow |
 
 ## Tablet controls
 
-The kiosk always opens in **Sound Finder**. Switch to **Immersion** for the live Resonance Sky, **Absolute Pitch** to practice identifying notes by ear or **Interval Glow** to see the spacing between notes. All four tabs share one MIDI connection.
+The kiosk opens in **Interval Glow**, which shows the spacing between notes. Switch to **Sound Finder** for ear search over a hidden score, **Immersion** for the live Resonance Sky or **Absolute Pitch** to practice identifying notes by ear. All four tabs share one MIDI connection.
 
-To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Settings → Sound Finder only**. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
+To keep only Sound Finder visible, open the **Sound Finder** tab and turn on **Settings → Sound Finder only**. While it is on, the kiosk opens in Sound Finder. Turn it off in the same place to restore the other tabs. The browser remembers the choice locally when storage is available. For restrictions outside the site, see [Startup and recovery](#startup-and-recovery).
 
 ## Android tablet
 
@@ -47,7 +47,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
 
    [To exit](https://www.fully-kiosk.com/docs/en/faq/exit), pause at the left edge, swipe right and enter your PIN. To end the trial, turn off **Enable Kiosk Mode** in Fully’s settings and follow the prompts.
 
-5. **Restart before buying or mounting.** Leave power and MIDI attached. Check that Sound Finder opens without an unlock, Home and Recents keep you in Fully, the tablet charges and a real key still registers. Try **Change score** to check the Android file picker. Test the PIN exit. Only consider a [one-time Fully PLUS Single license](https://www.fully-kiosk.com/docs/en/legal/fully-plus-license) if the trial works.
+5. **Restart before buying or mounting.** Leave power and MIDI attached. Check that the kiosk opens in Interval Glow without an unlock, Home and Recents keep you in Fully, the tablet charges and a real key still registers. Try **Change score** to check the Android file picker. Test the PIN exit. Only consider a [one-time Fully PLUS Single license](https://www.fully-kiosk.com/docs/en/legal/fully-plus-license) if the trial works.
 
 **Android limits.** [Android 12 and later](https://www.fully-kiosk.com/docs/en/faq/android12) may still expose Quick Settings or Recents. This setup offers no security guarantee. Fully [cannot bypass Android’s unlock at boot](https://www.fully-kiosk.com/docs/en/faq/screenlock). On a dedicated tablet without personal data, [Samsung’s **Settings → Lock screen and AOD → Screen lock type → None**](https://www.samsung.com/us/support/answer/ANS10001343/), if available, trades device-level screen protection for hands-free startup. The kiosk PIN only controls exit from Fully.
 
@@ -55,7 +55,7 @@ If this is the [Kawai CA1000 shown in Kawai’s photos](https://www.kawai.co.uk/
 
 **Missing MIDI.** Sound Finder plays the listening examples. Your instrument supplies the piano sound. If MIDI disappears after boot, try reconnecting it. [LAVA’s compatibility table, note 11](https://lavalink.com/lavasimulcharge/nsync-compatibility/) reports this on a different dock. The Anker pairing still needs a real test.
 
-**Refresh** restarts practice in Sound Finder from any tab. The kiosk never schedules an automatic reload. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
+**Refresh** restarts practice from any tab, in Interval Glow, or in Sound Finder when **Sound Finder only** is on. The kiosk never schedules an automatic reload. Clearing browser data removes the offline copy and saved preferences. The local development server does not install the offline cache.
 
 A fresh session starts with Orbit Study. An imported single-part MusicXML score can reopen in the same browser tab when storage is available. Keep the original file on the tablet so you can reopen it in a new session.
 

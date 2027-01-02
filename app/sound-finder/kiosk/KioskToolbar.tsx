@@ -18,14 +18,16 @@ type ToolbarProps = {
 };
 const ONLY_FINDER = "music-with-no-names:kiosk:finder-only";
 
+export function readKioskFinderOnly() {
+  try { return window.localStorage.getItem(ONLY_FINDER) === "1"; }
+  catch { return false; /* Kiosk navigation also works without browser storage. */ }
+}
+
 export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCapture, children }: ToolbarProps) {
   const settings = useRef<HTMLDialogElement>(null);
   const [finderOnly, setFinderOnly] = useState(false);
   useEffect(() => {
-    const restore = window.setTimeout(() => {
-      try { setFinderOnly(window.localStorage.getItem(ONLY_FINDER) === "1"); }
-      catch { /* Kiosk navigation also works without browser storage. */ }
-    }, 0);
+    const restore = window.setTimeout(() => setFinderOnly(readKioskFinderOnly()), 0);
     return () => window.clearTimeout(restore);
   }, []);
   const changeMode = (solo: boolean) => {
@@ -64,7 +66,7 @@ export function KioskToolbar({ active, tools, onSelect, midi, paused, onToggleCa
           <path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/>
         </svg><span>Settings</span>
       </button>
-      <button type="button" aria-label="Refresh" title="Restart in Sound Finder" onClick={() => window.location.reload()}>
+      <button type="button" aria-label="Refresh" title="Restart practice" onClick={() => window.location.reload()}>
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M20 10a8 8 0 1 0-.65 6M20 4v6h-6"/>
         </svg><span>Refresh</span>
