@@ -69,6 +69,8 @@ test("kiosk Interval Glow in landscape keeps the staff's clefs and notes clear: 
   // The flashed note names sit over the readings column, clear of the ring's 12 (STU-374 review).
   assert.match(css, /body:has\(\[data-piano-kiosk\] \.piano-interval-glow\.is-kiosk\) \[data-pitch-visual="names"\] \{\s*right: 12px;\s*left: auto;/);
   assert.match(css, /\.is-kiosk \.interval-glow-readings \{\s*grid-area: 1 \/ 3;[^}]*align-content: end;/);
+  // The full-width staff lines (z-index 8) and notes (9) stop at the cards: solid ground, drawn above them.
+  assert.match(css, /\.is-kiosk \.interval-glow-readings article \{\s*position: relative;\s*z-index: 10;[^}]*background: rgb\(5 7 12\);/);
 });
 
 test("the kiosk staff clears whenever the page clears its flashes: tab change, hidden trial, settings (STU-33 review)", async () => {

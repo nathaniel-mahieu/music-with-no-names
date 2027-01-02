@@ -94,9 +94,13 @@
     max-width: none;
     transform: none;
   }
+  /* The cards sit over the full-width staff lines (z-index 8) and the
+     played notes (9), on a solid ground, so no line crosses their text. */
   [data-piano-kiosk] .is-kiosk .interval-glow-readings article {
+    position: relative;
+    z-index: 10;
     padding: 14px 16px;
-    background: rgb(5 7 12 / .55);
+    background: rgb(5 7 12);
     border: 1px solid rgba(225, 231, 246, .1);
     border-radius: 12px;
   }
