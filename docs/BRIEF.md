@@ -82,6 +82,10 @@ In local Chromium, [PR #21](https://github.com/nathaniel-mahieu/music-with-no-na
 
 In local Chromium at `d2bb43c`, the ring measured 193 px high at 640 × 480 and 982 px at 800 × 1280. **Play** and bar 1 appeared before scrolling. With **Sound Finder only** on at 640 × 480, **Reveal** left a 58 px gap under the toolbar, exposing a **Play** button that ignored taps. At 320 × 568, tapping the end of **Replay demo** exited the demo on both this build and `main` at `224cc02`. [STU-348]
 
+### Kiosk staff review (2027-01-02)
+
+On [Pages at `894051b`](https://github.com/nathaniel-mahieu/music-with-no-names/actions/runs/53327606971), only Sound Finder used the kiosk staff. In local Chromium at 1280 × 800 on [PR #26](https://github.com/nathaniel-mahieu/music-with-no-names/pull/26) (`2a6c521`), all four tabs showed one bright staff with 2.3 px lines. Switching to Immersion or starting a no-feedback cold check during a MIDI 88 flash cleared the note but briefly left its ledger lines over the new screen. Desktop Piano Lab kept its 820 ms note flash. [STU-362]
+
 ## Earlier checks (2027-01-01)
 
 - Pages deployed `cbe4650` (PR #3). The lab (`/music-with-no-names/`), phone (`sound-finder/`) and kiosk (`sound-finder/kiosk/`) URLs return HTTP 200 (checked 2027-01-01). The real-tablet check is still open.
